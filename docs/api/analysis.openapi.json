@@ -1,9 +1,93 @@
 {
   "components": {
     "schemas": {
+      "Content": {
+        "properties": {
+          "distancesMm": {
+            "items": {},
+            "type": "array"
+          },
+          "examDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "examRef": {
+            "type": "string"
+          },
+          "maxDiameterMm": {
+            "format": "double",
+            "type": "number"
+          },
+          "mixedModelVersions": {
+            "type": "boolean"
+          },
+          "modelInfo": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "previousMeasurements": {
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            },
+            "type": "array"
+          },
+          "regionVolumesCm3": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "reviewStatus": {
+            "type": "string"
+          },
+          "volumeCm3": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "Create": {
         "properties": {
           "examId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Measurement": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "segmentationModelVersion": {
+            "type": "string"
+          },
+          "volumeCm3": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "Report": {
+        "properties": {
+          "analysisId": {
+            "type": "string"
+          },
+          "deterministicContent": {
+            "$ref": "#/components/schemas/Content"
+          },
+          "id": {
+            "type": "string"
+          },
+          "narrative": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {},
+            "type": "array"
+          },
+          "status": {
             "type": "string"
           }
         },
@@ -143,9 +227,42 @@
         ]
       }
     },
+    "/api/v1/analyses/reports": {
+      "get": {
+        "operationId": "publishedReports",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "patient_ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Report"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/api/v1/analyses/{id}": {
       "get": {
-        "operationId": "get",
+        "operationId": "get_1",
         "parameters": [
           {
             "in": "path",
@@ -200,6 +317,72 @@
         },
         "tags": [
           "analyses"
+        ]
+      }
+    },
+    "/api/v1/analyses/{id}/report": {
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      },
+      "post": {
+        "operationId": "publish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Correlation-ID",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reports"
         ]
       }
     },
