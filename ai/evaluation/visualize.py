@@ -55,3 +55,40 @@ def save_worst_case(image, reference, prediction, case, dice, output):
         draw.text((x, 428), name, fill="white", font_size=16)
     output.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(output)
+
+
+def save_case_review(flair, expert, service, official, title, interpretation, output):
+    axial = int(np.count_nonzero((expert != 0) ^ (service != 0), axis=(0, 1)).argmax())
+    background = flair[:, :, axial].T[::-1]
+    signal = background[background != 0]
+    lo, hi = np.percentile(signal, (1, 99)) if signal.size else (0, 1)
+    gray = np.clip((background - lo) / max(hi - lo, 1e-6), 0, 1) * 255
+    colors = {1: ("Edema", (91, 185, 255)), 2: ("Non-enhancing tumor", (252, 196, 84)),
+              3: ("Enhancing tumor", (255, 105, 144))}
+    canvas = Image.new("RGB", (1040, 394), "#131a25")
+    draw = ImageDraw.Draw(canvas)
+    draw.text((16, 13), title, fill="white", font_size=22)
+    draw.text(
+        (16, 47), f"FLAIR axial slice {axial} | Largest service disagreement | {interpretation}",
+        fill="#c4cfdf", font_size=15,
+    )
+    panels = (("FLAIR", None), ("Expert mask", expert), ("Service prediction", service),
+              ("Official bundle prediction", official))
+    for index, (name, labels) in enumerate(panels):
+        pixels = np.repeat(gray[:, :, None], 3, axis=2)
+        if labels is not None:
+            section = labels[:, :, axial].T[::-1]
+            for label, (_, color) in colors.items():
+                region = section == label
+                pixels[region] = 0.50 * pixels[region] + 0.50 * np.array(color)
+        x = 16 + 256 * index
+        canvas.paste(Image.fromarray(pixels.astype(np.uint8)).resize((240, 240)), (x, 74))
+        draw.text((x, 322), name, fill="white", font_size=17)
+    for index, (name, color) in enumerate(colors.values()):
+        x = 16 + 203 * index
+        draw.rectangle((x, 363, x + 12, 375), fill=color)
+        draw.text((x + 20, 358), name, fill="#d5deeb", font_size=15)
+    draw.text((785, 359), "MSD Task01 | CC BY-SA 4.0", fill="#a5b3c7", font_size=13)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(output)
+    return axial
