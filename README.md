@@ -64,3 +64,25 @@ tar -xf data/Task01_BrainTumour.tar -C data Task01_BrainTumour/dataset.json Task
 ```
 
 The inspector validates the volume and mask grids, prints the shape, voxel spacing, affine, and units, and writes geometry JSON, volume and distance CSVs, and axial overlays to `data/phase-1/`. The `brain_surface` distance assumes skull-stripped, co-registered input. Supply one to three training case IDs after `--case`. See the [Phase 1 evidence](docs/evidence/phase-1.md).
+
+## Phase 3 segmentation and evaluation
+
+Install the inference dependencies, then download `configs/inference.json` and `models/model.pt` from the [MONAI 0.5.4 bundle](https://huggingface.co/MONAI/brats_mri_segmentation/tree/0.5.4) into `data/models/brats_mri_segmentation/`, preserving the two subdirectories.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r ai/segmentation-service/requirements.txt
+.\.venv\Scripts\python.exe -m ai.segmentation --case BRATS_457 --device cpu --roi 96 96 96 --output data/phase-3/smoke/BRATS_457.nii.gz
+.\.venv\Scripts\python.exe -m ai.evaluation.run --case BRATS_306 BRATS_087 BRATS_353 --infer --device cpu --roi 96 96 96
+```
+
+Choose `--device cuda` with a CUDA-enabled PyTorch build. Insufficient free GPU memory triggers a logged fallback. The evaluation command requires the corresponding training images and expert masks under `data/Task01_BrainTumour/`. See [inference measurements](docs/evidence/phase-3/inference.md) and [evaluation evidence](docs/evidence/phase-3/evaluation.md).
+
+Run the internal FastAPI service with `python -m uvicorn app:app --app-dir ai/segmentation-service --port 8101`. Send four separate NIfTI files to `POST /api/v1/segmentations` as `T1`, `T1CE`, `T2`, and `FLAIR`. The defaults are CPU, ROI `96,96,96`, and local mask storage under `data/phase-3/masks/`. Configure `SEG_DEVICE`, `SEG_ROI`, and `SEG_OUTPUT_DIR` as needed. Set `SEG_S3_ENDPOINT` and `SEG_S3_BUCKET` with standard AWS credential environment variables to write to an existing private MinIO bucket.
+
+### Run nnU-Net on Kaggle or Colab
+
+1. Upload [the notebook](notebooks/train_nnunet_kaggle.ipynb) and enable a GPU accelerator. Attach or copy the extracted official `Task01_BrainTumour` directory and the [fixed holdout file](ai/evaluation/msd_task01_holdout.txt) into the runtime. Keep the complete `imagesTr` and `labelsTr` folders and the original `dataset.json`.
+2. Edit `MSD` and `HOLDOUT` in the first code cell to those paths. Leave `CONFIG = "3d_fullres"` or set it to `"2d"` before planning.
+3. Run the setup, filtering and planning cells in order, then run **Step 1** to print the GPU and measured five-epoch benchmark result.
+4. Run **Step 2A** for `3d_fullres` or **Step 2B** for `2d`. The selected cell trains fold 0 using the verified 50-epoch trainer.
+5. Run **Export**. Download the printed ZIP from the runtime file browser and keep its printed SHA-256 with it.
