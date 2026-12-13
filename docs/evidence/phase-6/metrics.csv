@@ -1,0 +1,11 @@
+metric,group,value
+accuracy,overall,0.8321428571428572
+macro_f1,overall,0.8219049818605232
+ece_10_bins,overall,0.05087916904262134
+slices,train,2504
+slices,test,560
+patients,train,187
+patients,test,46
+recall,meningioma,0.6643356643356644
+recall,glioma,0.8257575757575758
+recall,pituitary_tumor,1.0
