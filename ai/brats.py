@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from .measures import region_distances_mm
+
 MODALITY_NAMES = {"flair": "FLAIR", "t1w": "T1", "t1gd": "T1CE", "t2w": "T2"}
 BUNDLE_INPUTS = ("T1CE", "T1", "T2", "FLAIR")
 TUMOR_LABELS = {1: "edema", 2: "non_enhancing_tumor", 3: "enhancing_tumor"}
@@ -32,3 +34,11 @@ def bundle_regions_to_labels(regions: np.ndarray) -> np.ndarray:
     labels[core] = 2
     labels[enhancing] = 3
     return labels
+
+
+def brain_surface_distances(labels, surface, affine):
+    regions = {name: np.isin(labels, ids) for name, ids in REGION_LABELS.items()}
+    return [
+        {"structure": "brain_surface", "region": region, "distance_mm": distance}
+        for region, distance in region_distances_mm(regions, surface, affine).items()
+    ]

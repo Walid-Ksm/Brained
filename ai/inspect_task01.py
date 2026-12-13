@@ -7,7 +7,7 @@ import nibabel as nib
 import numpy as np
 from PIL import Image, ImageDraw
 
-from .brats import load_sequences
+from .brats import brain_surface_distances, load_sequences
 from .geometry import validate_mask, validate_sequences
 from .measures import NearestPoints, STRUCTURE_MASKS, max_diameter_mm, nearest_structure_points, region_volumes_cm3
 
@@ -108,11 +108,10 @@ def inspect_case(case_id, entry, metadata, tumor_labels):
     total, volumes = region_volumes_cm3(label_values, label_image.affine, tumor_labels)
     tumor = np.isin(label_values, list(tumor_labels))
     diameter = max_diameter_mm(tumor, label_image.affine)
-    structure_name = "brain_surface"
-    surface = STRUCTURE_MASKS[structure_name](sequence.dataobj for sequence in sequences.values())
+    surface = STRUCTURE_MASKS["brain_surface"](sequence.dataobj for sequence in sequences.values())
     nearest = nearest_structure_points(tumor, surface, label_image.affine)
-    distance = nearest.distance_mm if nearest else None
-    geometry["distances_mm"] = [{"structure": structure_name, "distance_mm": distance}]
+    distances = brain_surface_distances(label_values, surface, label_image.affine)
+    geometry["distances_mm"] = distances
     if nearest:
         geometry["brain_surface_nearest_ras_voxels"] = {
             "tumor": nearest.tumor_voxel,
@@ -126,7 +125,9 @@ def inspect_case(case_id, entry, metadata, tumor_labels):
     print(json.dumps(geometry, indent=2))
     (OUTPUT / f"{case_id}-geometry.json").write_text(json.dumps(geometry, indent=2) + "\n", encoding="utf-8")
     rows = [(case_id, label, tumor_labels[label], volume) for label, volume in volumes.items()]
-    return [*rows, (case_id, "union", "whole tumor and edema", total)], (case_id, structure_name, distance)
+    return [*rows, (case_id, "union", "whole tumor and edema", total)], [
+        (case_id, entry["structure"], entry["region"], entry["distance_mm"]) for entry in distances
+    ]
 
 
 def main():
@@ -157,10 +158,10 @@ def main():
         volumes = csv.writer(volumes_file)
         distances = csv.writer(distances_file)
         volumes.writerow(["case_id", "label_id", "region", "volume_cm3"])
-        distances.writerow(["case_id", "structure", "distance_mm"])
-        for volume_rows, distance_row in results:
+        distances.writerow(["case_id", "structure", "region", "distance_mm"])
+        for volume_rows, distance_rows in results:
             volumes.writerows(volume_rows)
-            distances.writerow(distance_row)
+            distances.writerows(distance_rows)
 
 
 if __name__ == "__main__":

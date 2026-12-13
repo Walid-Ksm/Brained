@@ -18,9 +18,9 @@ from monai.inferers import sliding_window_inference
 from monai.networks.nets import SegResNet
 from monai.transforms import NormalizeIntensity
 
-from .brats import REGION_LABELS, TUMOR_LABELS, bundle_regions_to_labels, load_sequences, stack_bundle_inputs
+from .brats import TUMOR_LABELS, brain_surface_distances, bundle_regions_to_labels, load_sequences, stack_bundle_inputs
 from .geometry import GeometryError, validate_mask, validate_sequences
-from .measures import STRUCTURE_MASKS, region_distances_mm
+from .measures import STRUCTURE_MASKS
 from .measures.affine import canonical_geometry
 
 BUNDLE_ROOT = Path("data/models/brats_mri_segmentation")
@@ -86,14 +86,8 @@ def _peak_process_memory():
 
 
 def measure_region_distances(labels, sequences, affine):
-    structure = "brain_surface"
-    surface = STRUCTURE_MASKS[structure](image.dataobj for image in sequences.values())
-    regions = {name: np.isin(labels, ids) for name, ids in REGION_LABELS.items()}
-    distances = region_distances_mm(regions, surface, affine)
-    return [
-        {"structure": structure, "region": region, "distance_mm": distance}
-        for region, distance in distances.items()
-    ]
+    surface = STRUCTURE_MASKS["brain_surface"](image.dataobj for image in sequences.values())
+    return brain_surface_distances(labels, surface, affine)
 
 
 class Segmenter:
