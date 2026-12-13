@@ -157,3 +157,9 @@ docker compose --profile phase4 --profile phase6 up --wait --no-build gateway cl
 ```
 
 New analyses use the independent T1CE classifier when `CLASSIFICATION_URL` is set. Its score is the raw output for the chosen class, and a classifier failure leaves successful segmentation results available.
+
+## Publish a deterministic report
+
+After rebuilding and starting the analysis service, open a completed analysis in the doctor portal and select **Ouvrir le rapport**. Approve the analysis in **Examens** before selecting **Publier le rapport**. The patient can open the published report under **Rapports**. The report keeps the measurements, model versions, and review status captured at publication.
+
+Run `python -m tests.phase7a_e2e` against local Compose to verify draft access, approval, publication, patient ownership, and the audit event using a synthetic exam.

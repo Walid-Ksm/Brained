@@ -29,9 +29,22 @@ type Analysis = {
   error_code?: string
   result?: Result
 }
+type Measurement = { date: string; volume_cm3: number; segmentation_model_version: string }
 type Evolution = {
-  measurements: { date: string; volume_cm3: number; segmentation_model_version: string }[]
+  measurements: Measurement[]
   mixed_model_versions: boolean
+}
+type Report = {
+  id: string
+  analysis_id: string
+  status: "DRAFT" | "PUBLISHED"
+  deterministic_content: Omit<Result, "classification"> & {
+    exam_ref: string
+    exam_date: string
+    review_status: string
+    previous_measurements: Measurement[]
+    mixed_model_versions: boolean
+  }
 }
 type Section = "Patients" | "Examens" | "Évolution" | "Rapports"
 
@@ -276,7 +289,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
             {loadingExams && <p role="status">Chargement des examens…</p>}
             {!loadingExams && exams.length === 0 && <p>Aucun examen.</p>}
             {exams.map((record) => doctor ?
-              <Button key={record.id} variant={exam?.id === record.id ? "default" : "outline"}
+              <Button key={record.id} data-exam-id={record.id} variant={exam?.id === record.id ? "default" : "outline"}
                 onClick={() => selectExam(record)}>{record.exam_date}</Button> :
               <Badge key={record.id} variant="secondary">{record.exam_date}</Badge>)}
           </CardContent>
@@ -312,6 +325,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
               {analysis.result && <>
                 <Viewer key={analysis.id} exam={exam.id} analysis={analysis.id} />
                 <ResultPanel result={analysis.result} />
+                <Button variant="outline" onClick={() => setSection("Rapports")}>Ouvrir le rapport</Button>
                 {analysis.review_status === "PENDING" && <form className="grid gap-3"
                   onSubmit={(event) => {
                     event.preventDefault()
@@ -332,12 +346,121 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         </Card>}
       </div>}
       {section === "Évolution" && <EvolutionPanel series={evolution} />}
-      {section === "Rapports" && <Card>
-        <CardHeader><CardTitle>Rapports</CardTitle></CardHeader>
-        <CardContent>Aucun rapport publié.</CardContent>
-      </Card>}
+      {patient && section === "Rapports" && <ReportsPanel doctor={doctor} patient={patient.id}
+        exams={exams} initialExam={exam?.id} showError={showError} />}
     </>}
   </main>
+}
+
+function ReportsPanel({ doctor, patient, exams, initialExam, showError }: {
+  doctor: boolean; patient: string; exams: Exam[]; initialExam?: string; showError: (error: unknown) => void
+}) {
+  const [selected, setSelected] = useState(initialExam)
+  const [report, setReport] = useState<Report | null>(null)
+  const [published, setPublished] = useState<Report[] | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    api<Report[]>(`analyses/reports?patient_ref=${encodeURIComponent(patient)}`)
+      .then((reports) => { if (active) setPublished(reports) })
+      .catch((failure) => { if (active) showError(failure) })
+    return () => { active = false }
+  }, [patient, showError])
+
+  useEffect(() => {
+    if (!doctor || !selected) return
+    let active = true
+    setMissing(false)
+    setReport(null)
+    api<Analysis>(`analyses?exam_id=${encodeURIComponent(selected)}`)
+      .then((analysis) => api<Report>(`analyses/${analysis.id}/report`))
+      .then((draft) => { if (active) setReport(draft) })
+      .catch((failure) => {
+        if (!active) return
+        if (failure instanceof ApiError && failure.status === 404) setMissing(true)
+        else showError(failure)
+      })
+    return () => { active = false }
+  }, [doctor, selected, showError])
+
+  async function publish(draft: Report) {
+    setBusy(true)
+    try {
+      const saved = await api<Report>(`analyses/${draft.analysis_id}/report`, json({}))
+      setReport(saved)
+      setPublished((current) => [saved, ...(current ?? []).filter((entry) => entry.id !== saved.id)])
+    } catch (failure) {
+      showError(failure)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <Card>
+    <CardHeader><CardTitle>Rapports</CardTitle></CardHeader>
+    <CardContent className="space-y-4">
+      {doctor && <div className="flex flex-wrap gap-2">
+        {exams.map((record) => <Button key={record.id} disabled={busy}
+          variant={selected === record.id ? "default" : "outline"} onClick={() => setSelected(record.id)}>
+          {record.exam_date}</Button>)}
+      </div>}
+      {doctor && selected && missing && <p>Aucun rapport pour cet examen.</p>}
+      {doctor && selected && !missing && !report && <p role="status">Chargement du rapport…</p>}
+      {doctor && report && <ReportContent report={report} publish={() => void publish(report)} busy={busy} />}
+      {published === null && <p role="status">Chargement des rapports publiés…</p>}
+      {published?.length === 0 && <p>Aucun rapport publié.</p>}
+      {published?.filter((entry) => !doctor || entry.id !== report?.id)
+        .map((entry) => <ReportContent key={entry.id} report={entry} />)}
+    </CardContent>
+  </Card>
+}
+
+function ReportContent({ report, publish, busy }: { report: Report; publish?: () => void; busy?: boolean }) {
+  const content = report.deterministic_content
+  return <article className="space-y-3 rounded-md border p-4" aria-label={`Rapport du ${content.exam_date}`}
+    data-report-exam={content.exam_ref}>
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 className="font-semibold">Rapport du {content.exam_date}</h2>
+      <Badge>{report.status === "PUBLISHED" ? "Publié" : "Brouillon"}</Badge>
+    </div>
+    <p className="break-all">Référence de l’examen · {content.exam_ref}</p>
+    <p>Relecture · {states[content.review_status]}</p>
+    <p>Volume tumoral total · {format.format(content.volume_cm3)} cm³</p>
+    <p>Diamètre maximal en 3D · {format.format(content.max_diameter_mm)} mm</p>
+    <Table>
+      <TableHeader><TableRow><TableHead>Région</TableHead><TableHead>Volume (cm³)</TableHead>
+        <TableHead>Distance à la surface du cerveau (mm)</TableHead></TableRow></TableHeader>
+      <TableBody>{content.distances_mm.map((distance) => <TableRow key={distance.region}>
+        <TableCell>{regions[distance.region]}</TableCell>
+        <TableCell>{format.format(content.region_volumes_cm3[distance.region])}</TableCell>
+        <TableCell>{distance.distance_mm === null ? "Indisponible" : format.format(distance.distance_mm)}</TableCell>
+      </TableRow>)}</TableBody>
+    </Table>
+    <dl className="grid gap-2">{Object.entries(content.model_info)
+      .filter(([key, value]) => provenance[key] && value).map(([key, value]) =>
+        <div key={key}><dt className="font-medium">{provenance[key]}</dt><dd className="break-all">{value}</dd></div>)}</dl>
+    <h3 className="font-medium">Mesures précédentes</h3>
+    {content.mixed_model_versions && <ModelVersionWarning />}
+    {content.previous_measurements.length ? <Table>
+      <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Volume (cm³)</TableHead>
+        <TableHead>Version de segmentation</TableHead></TableRow></TableHeader>
+      <TableBody>{content.previous_measurements.map((measurement, index) => <TableRow key={index}>
+        <TableCell>{measurement.date}</TableCell>
+        <TableCell>{format.format(measurement.volume_cm3)}</TableCell>
+        <TableCell>{measurement.segmentation_model_version}</TableCell>
+      </TableRow>)}</TableBody>
+    </Table> : <p>Aucune mesure précédente.</p>}
+    {publish && report.status === "DRAFT" && <Button disabled={busy || content.review_status !== "APPROVED"}
+      onClick={publish}>Publier le rapport</Button>}
+  </article>
+}
+
+function ModelVersionWarning() {
+  return <Alert><AlertDescription>
+    Plusieurs versions de segmentation ont été utilisées. Une variation de volume peut être liée au changement de modèle.
+  </AlertDescription></Alert>
 }
 
 function ResultPanel({ result }: { result: Result }) {
@@ -372,9 +495,7 @@ function EvolutionPanel({ series }: { series: Evolution | null }) {
   return <Card>
     <CardHeader><CardTitle>Évolution du volume tumoral</CardTitle></CardHeader>
     <CardContent className="space-y-4">
-      {series?.mixed_model_versions && <Alert><AlertDescription>
-        Plusieurs versions de segmentation ont été utilisées. Une variation de volume peut être liée au changement de modèle.
-      </AlertDescription></Alert>}
+      {series?.mixed_model_versions && <ModelVersionWarning />}
       {!series && <p role="status">Chargement de l’évolution…</p>}
       {series && (series.measurements.length === 0 ? <p>Aucune mesure.</p> :
         <div className="h-64 w-full" aria-label="Évolution du volume tumoral en cm³">

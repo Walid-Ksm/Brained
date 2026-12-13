@@ -73,7 +73,19 @@ try {
   const doctor = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   await login(doctor, doctorUrl, "doctor-a")
   await doctor.getByRole("button", { name: "patient-demo-a" }).click()
-  await doctor.getByRole("button", { name: "2025-01-10", exact: true }).first().click()
+  const sampleDates = await (await doctor.request.get(`${doctorUrl}/api/platform/exams?patient_ref=patient-demo-a`)).json()
+  let sample
+  for (const exam of sampleDates.filter((entry) => entry.exam_date === "2025-01-10")) {
+    const response = await doctor.request.get(`${doctorUrl}/api/platform/analyses?exam_id=${exam.id}`)
+    if (!response.ok()) continue
+    const analysis = await response.json()
+    if (analysis.review_status === "APPROVED" && analysis.result?.volume_cm3 > 0) {
+      sample = exam
+      break
+    }
+  }
+  assert.ok(sample, "Seed an approved, nonempty sample with python -m tests.phase4_e2e full")
+  await doctor.locator(`button[data-exam-id="${sample.id}"]`).click()
   await doctor.getByText("Analyse terminée", { exact: true }).waitFor()
   await doctor.locator("canvas[data-ready=true]").waitFor({ timeout: 90_000 })
   await doctor.getByRole("button", { name: "Coronal" }).click()
@@ -84,6 +96,15 @@ try {
   await doctor.getByText("Empreinte SHA-256").waitFor()
   await mkdir("../data/phase-5", { recursive: true })
   await doctor.screenshot({ path: "../data/phase-5/doctor-viewer.png", fullPage: true })
+
+  await doctor.getByRole("button", { name: "Ouvrir le rapport" }).click()
+  const doctorReport = doctor.locator(`article[data-report-exam="${sample.id}"]`)
+  await doctorReport.waitFor()
+  const publish = doctorReport.getByRole("button", { name: "Publier le rapport" })
+  if (await publish.count()) await publish.click()
+  await doctorReport.getByText("Publié", { exact: true }).waitFor()
+  await doctorReport.getByText("Mesures précédentes").waitFor()
+  await doctor.getByRole("button", { name: "Examens", exact: true }).click()
 
   const date = new Date().toISOString().slice(0, 10)
   await doctor.getByLabel("Date de l’examen").fill(date)
@@ -108,11 +129,13 @@ try {
   assert.equal(await patient.getByRole("button", { name: "Importer les séquences" }).count(), 0)
   assert.equal((await patient.request.get(`${patientUrl}/api/platform/patients/patient-demo-b`)).status(), 403)
   await patient.getByRole("button", { name: "Rapports" }).click()
-  await patient.getByText("Aucun rapport publié.").waitFor()
+  const patientReport = patient.locator(`article[data-report-exam="${sample.id}"]`)
+  await patientReport.getByText("Publié", { exact: true }).waitFor()
+  assert.equal(await patientReport.getByRole("button", { name: "Publier le rapport" }).count(), 0)
   await patient.getByRole("button", { name: "Évolution" }).click()
   await patient.locator(".recharts-line").first().waitFor()
   await patient.screenshot({ path: resolve(evidence, "patient-evolution.png"), fullPage: true })
-  console.log("Doctor viewer and upload, patient isolation, reports screen and evolution passed.")
+  console.log("Doctor viewer, upload and publication, patient report access and evolution passed.")
 } finally {
   await browser?.close()
   doctorServer.kill()
