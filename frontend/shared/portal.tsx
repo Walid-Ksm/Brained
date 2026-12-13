@@ -11,7 +11,7 @@ import { Label } from "./ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table"
 import { Textarea } from "./ui/textarea"
 import { Viewer } from "./viewer"
-import { PortalShell, SignIn, type NavItem } from "./shell"
+import { Icon, PageHeading, PortalShell, ScreenState, SignIn, StatusBadge, type NavItem } from "./shell"
 
 type Patient = { id: string; external_subject_ref: string }
 type Exam = { id: string; exam_date: string }
@@ -47,7 +47,7 @@ type Report = {
     mixed_model_versions: boolean
   }
 }
-type Section = "Patients" | "Examens" | "Évolution" | "Rapports"
+type Section = "Patients" | "Examens" | "Visualiseur" | "Évolution" | "Rapports"
 
 const sequences = ["T1", "T1CE", "T2", "FLAIR"]
 const states: Record<string, string> = {
@@ -198,6 +198,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       setLoadingAnalysis(true)
     }
     setExam(selected)
+    setSection("Visualiseur")
+    window.location.hash = `/exams/${selected.id}`
   }
 
   function login(event: FormEvent<HTMLFormElement>) {
@@ -232,12 +234,12 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
     })
   }
 
-  const tabs: Section[] = doctor ? ["Patients", "Examens", "Évolution", "Rapports"] :
+  const tabs: Section[] = doctor ? ["Patients", "Examens", "Visualiseur", "Évolution", "Rapports"] :
     ["Examens", "Évolution", "Rapports"]
-  const icons: Record<Section, string> = { Patients: "group", Examens: "radiology",
+  const icons: Record<Section, string> = { Patients: "group", Examens: "radiology", Visualiseur: "view_in_ar",
     Évolution: "timeline", Rapports: "description" }
   const items: NavItem[] = tabs.map((tab) => ({ id: tab, label: tab,
-    icon: icons[tab], disabled: tab !== "Patients" && !patient }))
+    icon: icons[tab], disabled: (tab !== "Patients" && !patient) || (tab === "Visualiseur" && !exam) }))
 
   if (session !== "signed-in") {
     return <SignIn doctor={doctor} loading={session === "loading"} busy={busy} error={error} onSubmit={login} />
@@ -297,43 +299,58 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
             <Button className="self-end" disabled={busy}>Importer les séquences</Button>
           </form></CardContent>
         </Card>}
-        {doctor && exam && <Card>
-          <CardHeader><CardTitle>Analyse du {exam.exam_date}</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            {loadingAnalysis && <p role="status">Chargement de l’analyse…</p>}
-            {!loadingAnalysis && !analysis && <Button disabled={busy}
-              onClick={() => void changeAnalysis("analyses", { exam_id: exam.id })}>Lancer l’analyse</Button>}
-            {analysis && <>
-              <div className="flex flex-wrap items-center gap-2" role="status">
-                <Badge>{states[analysis.processing_status]}</Badge>
-                <Badge variant="secondary">{states[analysis.review_status]}</Badge>
-                {analysis.error_code && <span>{analysis.error_code}</span>}
-              </div>
-              {analysis.processing_status === "FAILED" && <Button disabled={busy}
-                onClick={() => void changeAnalysis(`analyses/${analysis.id}/retry`, {})}>Relancer</Button>}
-              {analysis.result && <>
-                <Viewer key={analysis.id} exam={exam.id} analysis={analysis.id} />
-                <ResultPanel result={analysis.result} />
-                <Button variant="outline" onClick={() => setSection("Rapports")}>Ouvrir le rapport</Button>
-                {analysis.review_status === "PENDING" && <form className="grid gap-3"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement
-                    const { comment } = Object.fromEntries(new FormData(event.currentTarget))
-                    void changeAnalysis(`analyses/${analysis.id}/review`, { decision: button.value, comment })
-                  }}>
+      </div>}
+      {doctor && exam && section === "Visualiseur" && <>
+        <PageHeading title="Visualiseur IRM" description={`Examen du ${exam.exam_date} · Séquence FLAIR`} actions={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setSection("Examens")}><Icon name="arrow_back" />Examens</Button>
+            {analysis?.result && <Button onClick={() => setSection("Rapports")}>
+              <Icon name="edit_note" />Ouvrir le rapport
+            </Button>}
+          </div>} />
+        {loadingAnalysis && <ScreenState loading>Chargement de l’analyse…</ScreenState>}
+        {!loadingAnalysis && !analysis && <Card><CardContent className="space-y-3">
+          <ScreenState icon="radiology">Cet examen n’a pas encore d’analyse.</ScreenState>
+          <Button disabled={busy} onClick={() => void changeAnalysis("analyses", { exam_id: exam.id })}>
+            Lancer l’analyse
+          </Button>
+        </CardContent></Card>}
+        {analysis && <>
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-card px-4 py-3" role="status">
+            <span className="flex items-center gap-2">Traitement
+              <StatusBadge value={analysis.processing_status}>{states[analysis.processing_status]}</StatusBadge>
+            </span>
+            <span className="flex items-center gap-2">Relecture
+              <StatusBadge value={analysis.review_status}>{states[analysis.review_status]}</StatusBadge>
+            </span>
+            {analysis.error_code && <span className="font-mono text-xs text-destructive">{analysis.error_code}</span>}
+            {analysis.processing_status === "FAILED" && <Button disabled={busy} variant="outline"
+              onClick={() => void changeAnalysis(`analyses/${analysis.id}/retry`, {})}>Relancer</Button>}
+          </div>
+          {analysis.result && <div className="grid grid-cols-[minmax(0,1fr)_var(--container-metrics)] items-start gap-5">
+            <Viewer key={analysis.id} exam={exam.id} analysis={analysis.id} />
+            <div className="space-y-4">
+              <ResultPanel result={analysis.result} />
+              {analysis.review_status === "PENDING" && <Card className="gap-3 py-4">
+                <CardHeader className="px-4"><CardTitle>Relecture du praticien</CardTitle></CardHeader>
+                <CardContent className="px-4"><form className="grid gap-3" onSubmit={(event) => {
+                  event.preventDefault()
+                  const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement
+                  const { comment } = Object.fromEntries(new FormData(event.currentTarget))
+                  void changeAnalysis(`analyses/${analysis.id}/review`, { decision: button.value, comment })
+                }}>
                   <Label htmlFor="comment">Commentaire de relecture</Label>
                   <Textarea id="comment" name="comment" />
-                  <div className="flex gap-2">
-                    <Button value="APPROVED" disabled={busy}>Approuver</Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button value="APPROVED" disabled={busy}><Icon name="check_circle" />Approuver</Button>
                     <Button value="REJECTED" variant="outline" disabled={busy}>Rejeter</Button>
                   </div>
-                </form>}
-              </>}
-            </>}
-          </CardContent>
-        </Card>}
-      </div>}
+                </form></CardContent>
+              </Card>}
+            </div>
+          </div>}
+        </>}
+      </>}
       {section === "Évolution" && <EvolutionPanel series={evolution} />}
       {patient && section === "Rapports" && <ReportsPanel doctor={doctor} patient={patient.id}
         exams={exams} initialExam={exam?.id} showError={showError} />}
@@ -452,30 +469,45 @@ function ModelVersionWarning() {
 }
 
 function ResultPanel({ result }: { result: Result }) {
+  const classification = result.classification
   return <section className="space-y-4" aria-label="Résultats de l’analyse">
-    <div className="grid gap-2 md:grid-cols-2">
-      <p>Volume tumoral total · {format.format(result.volume_cm3)} cm³</p>
-      <p>Diamètre maximal en 3D · {format.format(result.max_diameter_mm)} mm</p>
-    </div>
-    <Table>
-      <TableHeader><TableRow><TableHead>Région</TableHead><TableHead>Volume (cm³)</TableHead>
-        <TableHead>Distance à la surface du cerveau (mm)</TableHead></TableRow></TableHeader>
-      <TableBody>{result.distances_mm.map((entry) => <TableRow key={entry.region}>
-        <TableCell>{regions[entry.region]}</TableCell>
-        <TableCell>{format.format(result.region_volumes_cm3[entry.region])}</TableCell>
-        <TableCell>{entry.distance_mm === null ? "Indisponible" : format.format(entry.distance_mm)}</TableCell>
-      </TableRow>)}</TableBody>
-    </Table>
-    <p>Classification · {result.classification.status === "AVAILABLE" && typeof result.classification.score === "number" ?
-      `${tumorTypes[result.classification.tumor_type ?? ""] ?? "Type inconnu"} · Score du modèle ${format.format(result.classification.score)}` :
-      "Indisponible"}</p>
-    <details><summary>Provenance des modèles</summary>
-      <dl className="mt-2 grid gap-2">
-        {Object.entries(result.model_info).filter(([key, value]) => provenance[key] && value)
-          .map(([key, value]) => <div key={key}><dt className="font-medium">{provenance[key]}</dt>
-            <dd className="break-all">{value}</dd></div>)}
-      </dl>
-    </details>
+    <Card className="gap-3 border-primary/15 bg-secondary py-4">
+      <CardHeader className="px-4">
+        <CardTitle className="flex items-center gap-2 text-primary"><Icon name="psychology" />Classification du modèle</CardTitle>
+      </CardHeader>
+      <CardContent className="px-4">
+        {classification.status === "AVAILABLE" && typeof classification.score === "number" ? <>
+          <p className="text-base font-semibold">{tumorTypes[classification.tumor_type ?? ""] ?? "Type inconnu"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Score du modèle
+            <strong className="ml-2 font-mono text-primary">{format.format(classification.score)}</strong></p>
+        </> : <ScreenState>Classification indisponible.</ScreenState>}
+      </CardContent>
+    </Card>
+    <Card className="gap-3 py-4">
+      <CardHeader className="px-4"><CardTitle className="flex items-center gap-2"><Icon name="straighten" />Biométrie et mesures 3D</CardTitle></CardHeader>
+      <CardContent className="space-y-4 px-4">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-lg border bg-background p-3"><p className="text-xs text-muted-foreground">Volume tumoral</p>
+            <p className="mt-1 font-mono text-lg font-bold">{format.format(result.volume_cm3)} <small>cm³</small></p></div>
+          <div className="rounded-lg border bg-background p-3"><p className="text-xs text-muted-foreground">Diamètre max. 3D</p>
+            <p className="mt-1 font-mono text-lg font-bold">{format.format(result.max_diameter_mm)} <small>mm</small></p></div>
+        </div>
+        <p className="text-xs font-semibold">Distance à la surface du cerveau</p>
+        <dl className="divide-y text-xs">{result.distances_mm.map((entry) => <div key={entry.region}
+          className="grid grid-cols-[1fr_auto_auto] items-center gap-3 py-2">
+          <dt>{regions[entry.region]}</dt>
+          <dd className="font-mono text-muted-foreground">{format.format(result.region_volumes_cm3[entry.region])} cm³</dd>
+          <dd className="font-mono font-semibold">{entry.distance_mm === null ? "—" : `${format.format(entry.distance_mm)} mm`}</dd>
+        </div>)}</dl>
+        <details className="border-t pt-3 text-xs"><summary className="cursor-pointer font-semibold text-primary">Provenance des modèles</summary>
+          <dl className="mt-2 grid gap-2">
+            {Object.entries(result.model_info).filter(([key, value]) => provenance[key] && value)
+              .map(([key, value]) => <div key={key}><dt className="font-medium">{provenance[key]}</dt>
+                <dd className="break-all font-mono text-muted-foreground">{value}</dd></div>)}
+          </dl>
+        </details>
+      </CardContent>
+    </Card>
   </section>
 }
 
