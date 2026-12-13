@@ -1,0 +1,4 @@
+case_id,mode,same_grid,official_header_units,identical,voxels,different_voxels,voxel_agreement,foreground_union_voxels,foreground_label_agreement,official_whole_tumor_dice,service_whole_tumor_dice,official_tumor_core_dice,service_tumor_core_dice,official_enhancing_tumor_dice,service_enhancing_tumor_dice,interpretation
+BRATS_078,service-like,True,unknown,True,8928000,0,1.0,19277,1.0,0.2978344193177463,0.2978344193177463,0.0,0.0,0.0,0.0,possibly optimistic
+BRATS_337,service-like,True,unknown,True,8928000,0,1.0,9875,1.0,0.40926771520378824,0.40926771520378824,0.24680466010632282,0.24680466010632282,0.2444876783398184,0.2444876783398184,possibly optimistic
+BRATS_117,service-like,True,unknown,True,8928000,0,1.0,70965,1.0,0.45776165829859183,0.45776165829859183,0.009007123663789855,0.009007123663789855,0.11503489109748362,0.11503489109748362,possibly optimistic
