@@ -113,7 +113,10 @@ def main():
     reference = nib.load(args.dataset / "labelsTr" / f"{case}.nii.gz")
     prediction = nib.load(args.predictions / f"{case}.nii.gz")
     validate_mask(reference, validate_sequences(sequences))
-    save_worst_case(sequences["FLAIR"], reference, prediction, case, worst["dice"], args.figure)
+    save_worst_case(
+        sequences["FLAIR"], reference, prediction, case, worst["dice"], args.figure,
+        interpretation=LIMITATION,
+    )
     print(f"Scored {len(cases)} cases ({LIMITATION}). Lowest whole-tumor Dice: {case} ({worst['dice']:.3f}).")
 
 

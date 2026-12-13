@@ -33,7 +33,7 @@ def save_dice_boxplot(rows, output, interpretation):
     figure.savefig(output, dpi=160)
 
 
-def save_worst_case(image, reference, prediction, case, dice, output):
+def save_worst_case(image, reference, prediction, case, dice, output, *, interpretation):
     flair, truth, predicted = (
         np.asarray(nib.as_closest_canonical(item).dataobj) for item in (image, reference, prediction)
     )
@@ -46,7 +46,10 @@ def save_worst_case(image, reference, prediction, case, dice, output):
     canvas = Image.new("RGB", (744, 458), "#111723")
     draw = ImageDraw.Draw(canvas)
     draw.text((16, 15), f"{case} | Lowest observed whole-tumor Dice: {dice:.3f}", fill="white", font_size=20)
-    draw.text((16, 45), f"FLAIR axial slice {axial} | Largest disagreement", fill="#bbc7d9", font_size=15)
+    draw.text(
+        (16, 45), f"FLAIR axial slice {axial} | Largest disagreement | {interpretation}",
+        fill="#bbc7d9", font_size=15,
+    )
     for x, name, mask in ((16, "Expert reference", truth), (380, "MONAI prediction", predicted)):
         pixels = np.repeat(gray[:, :, None], 3, axis=2)
         inside = mask[:, :, axial].T[::-1]
