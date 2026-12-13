@@ -11,6 +11,7 @@ import { Label } from "./ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table"
 import { Textarea } from "./ui/textarea"
 import { Viewer } from "./viewer"
+import { PortalShell, SignIn, type NavItem } from "./shell"
 
 type Patient = { id: string; external_subject_ref: string }
 type Exam = { id: string; exam_date: string }
@@ -231,13 +232,20 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
     })
   }
 
-  const title = doctor ? "Portail médecin" : "Portail patient"
   const tabs: Section[] = doctor ? ["Patients", "Examens", "Évolution", "Rapports"] :
     ["Examens", "Évolution", "Rapports"]
-  return <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-8">
-    <header className="flex flex-wrap items-center justify-between gap-4">
-      <h1 className="text-2xl font-semibold">Brained · {title}</h1>
-      {session === "signed-in" && <Button variant="outline" onClick={() => void action(async () => {
+  const icons: Record<Section, string> = { Patients: "group", Examens: "radiology",
+    Évolution: "timeline", Rapports: "description" }
+  const items: NavItem[] = tabs.map((tab) => ({ id: tab, label: tab,
+    icon: icons[tab], disabled: tab !== "Patients" && !patient }))
+
+  if (session !== "signed-in") {
+    return <SignIn doctor={doctor} loading={session === "loading"} busy={busy} error={error} onSubmit={login} />
+  }
+
+  return <PortalShell doctor={doctor} current={section} items={items} context={patient?.id} error={error}
+    navigate={(newSection) => { setError(""); setSection(newSection as Section) }}
+    logout={() => void action(async () => {
         await fetch("/api/session", { method: "DELETE" })
         setSession("signed-out")
         setPatients([])
@@ -247,26 +255,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         setAnalysis(null)
         setEvolution(null)
         setSection(doctor ? "Patients" : "Examens")
-      })}>Se déconnecter</Button>}
-    </header>
-    <Alert><AlertDescription>Prototype de recherche entraîné sur des gliomes. Ne pas utiliser à des fins cliniques.</AlertDescription></Alert>
-    {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {session === "loading" && <p role="status">Chargement…</p>}
-    {session === "signed-out" && <Card className="max-w-sm">
-      <CardHeader><CardTitle>Connexion</CardTitle></CardHeader>
-      <CardContent><form className="grid gap-4" onSubmit={login}>
-        <Label htmlFor="username">Identifiant</Label>
-        <Input id="username" name="username" autoComplete="username" required />
-        <Label htmlFor="password">Mot de passe</Label>
-        <Input id="password" name="password" type="password" autoComplete="current-password" required />
-        <Button disabled={busy}>Se connecter</Button>
-      </form></CardContent>
-    </Card>}
-    {session === "signed-in" && <>
-      <nav aria-label="Navigation" className="flex flex-wrap gap-2">{tabs.map((tab) =>
-        <Button key={tab} variant={section === tab ? "default" : "outline"}
-          aria-current={section === tab ? "page" : undefined} disabled={tab !== "Patients" && !patient}
-          onClick={() => { setError(""); setSection(tab) }}>{tab}</Button>)}</nav>
+      })}>
       {section === "Patients" && <Card>
         <CardHeader><CardTitle>Patients</CardTitle></CardHeader>
         <CardContent className="flex flex-wrap gap-2">
@@ -348,8 +337,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       {section === "Évolution" && <EvolutionPanel series={evolution} />}
       {patient && section === "Rapports" && <ReportsPanel doctor={doctor} patient={patient.id}
         exams={exams} initialExam={exam?.id} showError={showError} />}
-    </>}
-  </main>
+  </PortalShell>
 }
 
 function ReportsPanel({ doctor, patient, exams, initialExam, showError }: {
