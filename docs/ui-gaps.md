@@ -6,3 +6,4 @@
 - D3 — The API provides job states and errors. The upload shows four file selections and a loading state instead of a transfer percentage, ETA or inferred sequence labels.
 - D5 — The evolution endpoint supplies dates, volumes and versions. RANO assessments, per-point review and synchronized image comparisons are unavailable.
 - D6 — Editable narrative, physician signatures and PDF export are unavailable. The page shows the deterministic snapshot and approval-gated publication.
+- P1 — Patient names, clinician identity and clinical conclusions are unavailable. The home displays actual exam and report summaries.

@@ -47,7 +47,7 @@ type Report = {
     mixed_model_versions: boolean
   }
 }
-type Section = "Patients" | "Examens" | "Import" | "Visualiseur" | "Évolution" | "Rapports"
+type Section = "Patients" | "Accueil" | "Examens" | "Import" | "Visualiseur" | "Évolution" | "Rapports"
 
 const sequences = ["T1", "T1CE", "T2", "FLAIR"]
 const states: Record<string, string> = {
@@ -109,11 +109,12 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
   const [session, setSession] = useState<"loading" | "signed-out" | "signed-in">("loading")
   const [patients, setPatients] = useState<Patient[]>([])
   const [patient, setPatient] = useState<Patient | null>(null)
-  const [section, setSection] = useState<Section>(doctor ? "Patients" : "Examens")
+  const [section, setSection] = useState<Section>(doctor ? "Patients" : "Accueil")
   const [exams, setExams] = useState<Exam[]>([])
   const [exam, setExam] = useState<Exam | null>(null)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [evolution, setEvolution] = useState<Evolution | null>(null)
+  const [patientReports, setPatientReports] = useState<Report[] | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [loadingAnalysis, setLoadingAnalysis] = useState(false)
@@ -139,12 +140,18 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
   useEffect(() => { void openSession() }, [openSession])
 
   useEffect(() => {
-    if (session !== "signed-in" || !doctor) return
+    if (session !== "signed-in") return
     let active = true
     let request = 0
     async function restore() {
       const current = ++request
       const segments = window.location.hash.replace(/^#\/?/, "").split("/")
+      if (!doctor) {
+        const patientRoutes: Record<string, Section> = { home: "Accueil", exams: "Examens", evolution: "Évolution", reports: "Rapports" }
+        setSection(patientRoutes[segments[0]] ?? "Accueil")
+        if (!segments[0]) window.history.replaceState(null, "", "#/home")
+        return
+      }
       if (segments[0] === "exams" && segments[1]) {
         try {
           setAnalysis(null)
@@ -169,6 +176,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         setSection(routes[segments[2]] ?? "Examens")
       } else {
         setSection("Patients")
+        if (!segments[0]) window.history.replaceState(null, "", "#/patients")
       }
     }
     void restore()
@@ -189,7 +197,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
   }, [patientId, session, showError])
 
   useEffect(() => {
-    if (!patientId || section !== "Évolution") return
+    if (!patientId || (section !== "Évolution" && section !== "Accueil")) return
     let active = true
     setEvolution(null)
     api<Evolution>(`patients/${patientId}/evolution`)
@@ -197,6 +205,16 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       .catch((failure) => { if (active) showError(failure) })
     return () => { active = false }
   }, [patientId, section, showError])
+
+  useEffect(() => {
+    if (doctor || !patientId || session !== "signed-in") return
+    let active = true
+    setPatientReports(null)
+    api<Report[]>(`analyses/reports?patient_ref=${encodeURIComponent(patientId)}`)
+      .then((reports) => { if (active) setPatientReports(reports) })
+      .catch((failure) => { if (active) showError(failure) })
+    return () => { active = false }
+  }, [doctor, patientId, session, showError])
 
   const examId = exam?.id
   useEffect(() => {
@@ -244,7 +262,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
     setError("")
     setSection(next)
     const base = destination ? `/patients/${encodeURIComponent(destination.id)}` : "/patients"
-    const routes: Record<Section, string> = { Patients: "/patients", Examens: doctor ? base : "/exams",
+    const routes: Record<Section, string> = { Patients: "/patients", Accueil: "/home", Examens: doctor ? base : "/exams",
       Import: `${base}/import`, Visualiseur: selected ? `/exams/${encodeURIComponent(selected.id)}` : base,
       Évolution: doctor ? `${base}/evolution` : "/evolution", Rapports: doctor ? `${base}/reports` : "/reports" }
     if (window.location.hash !== `#${routes[next]}`) {
@@ -294,11 +312,13 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
   }
 
   const tabs: Section[] = doctor ? ["Patients", "Examens", "Import", "Visualiseur", "Évolution", "Rapports"] :
-    ["Examens", "Évolution", "Rapports"]
-  const icons: Record<Section, string> = { Patients: "group", Examens: "radiology", Import: "upload_file", Visualiseur: "view_in_ar",
+    ["Accueil", "Examens", "Rapports", "Évolution"]
+  const icons: Record<Section, string> = { Patients: "group", Accueil: "home", Examens: "radiology", Import: "upload_file", Visualiseur: "view_in_ar",
     Évolution: "timeline", Rapports: "description" }
-  const items: NavItem[] = tabs.map((tab) => ({ id: tab, label: tab === "Import" ? "Importer une IRM" : tab,
-    icon: icons[tab], disabled: (tab !== "Patients" && !patient) || (tab === "Visualiseur" && !exam) }))
+  const labels: Partial<Record<Section, string>> = doctor ? { Import: "Importer une IRM" } :
+    { Examens: "Mes examens", Rapports: "Mes comptes-rendus", Évolution: "Mon évolution" }
+  const items: NavItem[] = tabs.map((tab) => ({ id: tab, label: labels[tab] ?? tab,
+    icon: icons[tab], disabled: (tab !== "Patients" && tab !== "Accueil" && !patient) || (tab === "Visualiseur" && !exam) }))
 
   if (session !== "signed-in") {
     return <SignIn doctor={doctor} loading={session === "loading"} busy={busy} error={error} onSubmit={login} />
@@ -315,7 +335,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         setExam(null)
         setAnalysis(null)
         setEvolution(null)
-        setSection(doctor ? "Patients" : "Examens")
+        setPatientReports(null)
+        setSection(doctor ? "Patients" : "Accueil")
         window.history.replaceState(null, "", window.location.pathname)
       })}>
       {section === "Patients" && <PatientRegistry patients={patients} showError={showError} onOpen={(record) => {
@@ -329,6 +350,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
           }} />}
       {doctor && patient && section === "Examens" && <DoctorDossier patient={patient} exams={exams}
         loading={loadingExams} open={selectExam} navigate={go} showError={showError} />}
+      {!doctor && section === "Accueil" && <PatientHome exams={exams} reports={patientReports}
+        series={evolution} loading={loadingExams} navigate={go} />}
       {!doctor && patient && section === "Examens" && <div className="grid gap-5">
         <Card>
           <CardHeader><CardTitle>Examens de {patient.id}</CardTitle></CardHeader>
@@ -397,6 +420,57 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       {patient && section === "Rapports" && <ReportsPanel doctor={doctor} patient={patient.id}
         exams={exams} initialExam={exam?.id} showError={showError} />}
   </PortalShell>
+}
+
+function PatientHome({ exams, reports, series, loading, navigate }: {
+  exams: Exam[]; reports: Report[] | null; series: Evolution | null; loading: boolean
+  navigate: (section: Section) => void
+}) {
+  const latestExam = exams[0]
+  const latestReport = reports?.[0]
+  const latestVolume = series?.measurements.at(-1)?.volume_cm3
+  const cards = [
+    { label: "Dernier examen", icon: "calendar_today", value: latestExam ? displayDate(latestExam.exam_date) : loading ? "Chargement…" : "Aucun examen" },
+    { label: "Examens enregistrés", icon: "radiology", value: loading ? "Chargement…" : String(exams.length) },
+    { label: "Comptes-rendus", icon: "description", value: reports === null ? "Chargement…" : latestReport ? "Disponible" : "Aucun rapport" },
+    { label: "Dernier volume mesuré", icon: "timeline", value: latestVolume === undefined ? "Indisponible" : `${format.format(latestVolume)} cm³` },
+  ]
+  return <>
+    <div className="overflow-hidden rounded-xl border bg-gradient-to-r from-secondary to-accent p-7">
+      <div className="flex items-center gap-4">
+        <span className="grid size-14 place-items-center rounded-full bg-card text-primary shadow-sm"><Icon name="person" className="[--icon-size:30px]" /></span>
+        <PageHeading title="Bienvenue dans votre espace" description="Retrouvez vos examens d’IRM et les comptes-rendus partagés avec vous." />
+      </div>
+    </div>
+    <Alert className="border-success/20 bg-success-bg text-success">
+      <Icon name="verified" /><AlertDescription className="text-success">Votre médecin approuve l’analyse avant la publication du compte-rendu.</AlertDescription>
+    </Alert>
+    {series?.mixed_model_versions && <ModelVersionWarning />}
+    <div className="grid grid-cols-4 gap-4">
+      {cards.map((card) => <Card key={card.label} className="gap-2 py-4">
+        <CardHeader className="px-4"><CardTitle className="flex items-center justify-between gap-1 text-sm text-muted-foreground">
+          {card.label}<Icon name={card.icon} className="text-primary" />
+        </CardTitle></CardHeader>
+        <CardContent className="px-4 text-lg font-semibold tracking-tight text-primary">{card.value}</CardContent>
+      </Card>)}
+    </div>
+    <div className="grid grid-cols-2 gap-5">
+      <Card className="gap-3">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon name="radiology" className="text-primary" />Dernière imagerie</CardTitle></CardHeader>
+        <CardContent className="space-y-3">{latestExam ?
+          <><p>IRM cérébrale du {displayDate(latestExam.exam_date)}</p><Button variant="outline"
+            onClick={() => navigate("Examens")}>Consulter mes examens<Icon name="arrow_forward" /></Button></> :
+          <ScreenState loading={loading}>{loading ? "Chargement des examens…" : "Aucun examen disponible."}</ScreenState>}</CardContent>
+      </Card>
+      <Card className="gap-3">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon name="description" className="text-primary" />Compte-rendu médical</CardTitle></CardHeader>
+        <CardContent className="space-y-3">{latestReport ?
+          <><p>Compte-rendu du {displayDate(latestReport.deterministic_content.exam_date)}</p><Button
+            onClick={() => navigate("Rapports")}>Lire le compte-rendu<Icon name="arrow_forward" /></Button></> :
+          <ScreenState loading={reports === null}>{reports === null ? "Chargement des rapports…" : "Aucun rapport publié."}</ScreenState>}</CardContent>
+      </Card>
+    </div>
+  </>
 }
 
 function PatientRegistry({ patients, onOpen, showError }: {
