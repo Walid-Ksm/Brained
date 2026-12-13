@@ -1,6 +1,8 @@
 services:
   mock-api:
-    build: ./services/mock-api
+    build:
+      context: .
+      dockerfile: services/mock-api/Dockerfile
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:

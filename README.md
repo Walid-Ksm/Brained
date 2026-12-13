@@ -4,7 +4,7 @@
 
 ## Phase 0 mock API
 
-The FastAPI mock exposes the provisional `/api/v1` contract and marks every domain response and error with `"mock": true`. A worker simulates asynchronous processing and returns fixed, illustrative measurements. Exams, jobs, and reviews live in memory and reset on restart. Authentication, persistent jobs, full NIfTI geometry validation, and inference belong to later phases. Upload checks cover the extension and single-file NIfTI header signature. The mock stores sequence metadata and checksums and discards uploaded image bytes after the request.
+The FastAPI mock exposes the provisional `/api/v1` contract and marks every domain response and error with `"mock": true`. A worker returns simulated measurements. Exams, jobs, and reviews reset on restart. Uploads validate four finite 3D NIfTI sequences on the same millimetre grid. The response includes dimensions, spacing, affine, checksum and a simulated storage key. Uploaded bytes are discarded after the request. Authentication, persistent jobs, and inference belong to later phases.
 
 ### Run locally in PowerShell
 
@@ -32,6 +32,8 @@ Open the [interactive API docs](http://127.0.0.1:8000/api/v1/docs) or check [hea
 4. Read `GET /api/v1/patients/{id}/evolution` using the same `patient_ref`. The series shows the latest completed result per exam and flags mixed segmentation model versions.
 
 To exercise retry locally, start the server with `$env:MOCK_API_PROFILE = 'dev'` and send `X-Mock-Fail: true` when creating the analysis. After the job reports `FAILED`, `POST /api/v1/analyses/{id}/retry` requeues that analysis. The header has an effect only in the `dev` and `test` profiles.
+
+The live-mock test runner enables a test profile and exercises simulated `FORBIDDEN` and `WORKER_RESTART` responses, plus mixed-model evolution. These controls are disabled in the default profile. Use `python -m tests.run_live_mock` from the project root after installing the mock, Phase 3 and test dependencies.
 
 ### Run tests and export OpenAPI
 

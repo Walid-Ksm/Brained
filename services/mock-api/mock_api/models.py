@@ -31,6 +31,10 @@ class Sequence(BaseModel):
     exam_id: str
     sequence_type: SequenceType
     sha256: str
+    storage_key: str
+    dimensions: tuple[int, int, int]
+    voxel_spacing: tuple[float, float, float]
+    affine: list[list[float]]
 
 
 class Exam(MockResponse):

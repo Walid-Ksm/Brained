@@ -486,6 +486,33 @@
       },
       "Sequence": {
         "properties": {
+          "affine": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Affine",
+            "type": "array"
+          },
+          "dimensions": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Dimensions",
+            "type": "array"
+          },
           "exam_id": {
             "title": "Exam Id",
             "type": "string"
@@ -500,13 +527,38 @@
           "sha256": {
             "title": "Sha256",
             "type": "string"
+          },
+          "storage_key": {
+            "title": "Storage Key",
+            "type": "string"
+          },
+          "voxel_spacing": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Voxel Spacing",
+            "type": "array"
           }
         },
         "required": [
           "id",
           "exam_id",
           "sequence_type",
-          "sha256"
+          "sha256",
+          "storage_key",
+          "dimensions",
+          "voxel_spacing",
+          "affine"
         ],
         "title": "Sequence",
         "type": "object"
@@ -906,6 +958,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "404": {
             "content": {

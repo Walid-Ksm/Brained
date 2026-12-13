@@ -1,5 +1,6 @@
 import hashlib
 import os
+import struct
 import time
 import unittest
 from datetime import datetime
@@ -88,6 +89,10 @@ class ApiContractTests(unittest.TestCase):
             self.assertEqual(sequence["exam_id"], exam["id"])
             checksum = hashlib.sha256(files[sequence["sequence_type"]][1]).hexdigest()
             self.assertEqual(sequence["sha256"], checksum)
+            self.assertTrue(sequence["storage_key"])
+            self.assertEqual(sequence["dimensions"], [2, 2, 2])
+            self.assertEqual(sequence["voxel_spacing"], [1.0, 1.0, 1.0])
+            self.assertEqual(sequence["affine"], [[1,0,0,0], [0,1,0,0], [0,0,1,0], [0,0,0,1]])
         self.assertEqual(self.success(self.client.get(f"exams/{exam['id']}"), 200), exam)
 
     def test_unsupported_files(self):
@@ -102,6 +107,47 @@ class ApiContractTests(unittest.TestCase):
         del files["FLAIR"]
         details = self.error(self.upload(files=files), 422, "MISSING_SEQUENCE")
         self.assertIn("FLAIR", details["sequences"])
+
+    def test_geometry_mismatch(self):
+        files = exam_files()
+        filename, raw = files["T2"]
+        shifted = bytearray(raw)
+        struct.pack_into("<f", shifted, 292, 9.0)
+        files["T2"] = (filename, bytes(shifted))
+        self.error(self.upload(files=files), 422, "GEOMETRY_MISMATCH")
+
+    def test_duplicate_pending_analysis(self):
+        exam = self.success(self.upload(), 201)
+        self.create_analysis(exam["id"])
+        self.error(self.client.post("analyses", json={"exam_id": exam["id"]}), 409, "ANALYSIS_ACTIVE")
+
+    def test_dev_contract_scenarios(self):
+        if os.environ.get("API_TEST_CONTROLS") != "1":
+            self.skipTest("Development fault-injection controls are not configured.")
+        exam = self.success(self.upload(), 201)
+        self.error(self.client.get(f"exams/{exam['id']}", headers={"X-Mock-Forbid": "true"}), 403, "FORBIDDEN")
+        job = self.success(self.client.post(
+            "analyses", json={"exam_id": exam["id"]}, headers={"X-Mock-Restart": "true"}
+        ), 202)
+        route = f"analyses/{job['id']}"
+        deadline = time.monotonic() + self.poll_timeout
+        while time.monotonic() < deadline:
+            failed = self.success(self.client.get(route), 200)
+            if failed["processing_status"] == "FAILED":
+                break
+            time.sleep(0.1)
+        else:
+            self.fail("Simulated restart did not fail the job.")
+        self.assertEqual(failed["error_code"], "WORKER_RESTART")
+        self.assertEqual(self.success(self.client.post(f"{route}/retry"), 202)["attempt_count"], 2)
+        self.wait_for_completion(job["id"])
+        second = self.success(self.upload("2025-02-10"), 201)
+        changed = self.success(self.client.post(
+            "analyses", json={"exam_id": second["id"]}, headers={"X-Mock-Model-Version": "mock-2"}
+        ), 202)
+        self.wait_for_completion(changed["id"])
+        evolution = self.success(self.client.get(f"patients/{self.patient_ref}/evolution"), 200)
+        self.assertIs(evolution["mixed_model_versions"], True)
 
     def test_unknown_resources(self):
         missing = str(uuid4())
