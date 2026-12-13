@@ -121,3 +121,22 @@ python -m tests.phase4_e2e full
 ```
 
 The gateway listens on `127.0.0.1:8080` and Keycloak on `localhost:8180`. Users `doctor-a`, `doctor-b`, `patient-a`, `patient-b`, and `admin` use `DEMO_PASSWORD` from `.env`. The full test consumes the downloaded MONAI bundle and the public Task01 `BRATS_457` image. It checks login, upload, persistent processing, result, review, dashboard and audit.
+
+## Run the doctor and patient portals
+
+With the Compose stack running, install the frontend dependencies from the project root using `npm.cmd --prefix frontend ci`. Open two terminals and run one command in each:
+
+```powershell
+npm.cmd --prefix frontend run dev -w @brained/doctor
+npm.cmd --prefix frontend run dev -w @brained/patient
+```
+
+Open the [doctor portal](http://127.0.0.1:3100) as `doctor-a` and the [patient portal](http://127.0.0.1:3200) as `patient-a`. Both use the local Keycloak demo accounts.
+
+To verify the production builds and browser flow with Microsoft Edge installed, run `python -m tests.phase4_e2e full` to seed the sample before running:
+
+```powershell
+npm.cmd --prefix frontend run build:doctor
+npm.cmd --prefix frontend run build:patient
+npm.cmd --prefix frontend test
+```
