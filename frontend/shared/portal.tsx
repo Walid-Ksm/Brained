@@ -655,26 +655,69 @@ function ReportsPanel({ doctor, patient, exams, initialExam, showError }: {
     }
   }
 
+  if (doctor) return <>
+    <PageHeading title="Compte-rendu d’IRM cérébrale" description="Consulter le rapport de l’examen et le publier après relecture" actions={
+      report?.status === "DRAFT" ? <Button disabled={busy || report.deterministic_content.review_status !== "APPROVED"}
+        onClick={() => void publish(report)}><Icon name="send" />Publier le rapport</Button> : undefined} />
+    <Card className="gap-0 py-0">
+      <CardContent className="flex items-center justify-between gap-4 p-4">
+        <label className="flex items-center gap-3">
+          <span className="font-semibold">Examen</span>
+          <select value={selected ?? ""} disabled={busy} onChange={(event) => {
+            setSelected(event.target.value || undefined)
+            setReport(null)
+          }} className="h-9 rounded-md border border-input bg-background px-3">
+            <option value="">Sélectionner un examen</option>
+            {exams.map((record) => <option key={record.id} value={record.id}>{displayDate(record.exam_date)}</option>)}
+          </select>
+        </label>
+        {report && <StatusBadge value={report.status}>{report.status === "PUBLISHED" ? "Publié" : "Brouillon"}</StatusBadge>}
+      </CardContent>
+    </Card>
+    <div className="grid grid-cols-[minmax(0,1fr)_270px] items-start gap-5">
+      <div className="space-y-4">
+        {selected && missing && <ScreenState>Aucun rapport pour cet examen.</ScreenState>}
+        {selected && !missing && !report && <ScreenState loading>Chargement du rapport…</ScreenState>}
+        {!selected && !report && <ScreenState icon="description">Sélectionnez un examen pour ouvrir son compte-rendu.</ScreenState>}
+        {report && <Card className="gap-0 py-0 shadow-sm">
+          <div className="flex items-center gap-3 border-b bg-secondary p-5">
+            <Icon name="clinical_notes" className="text-primary [--icon-size:28px]" />
+            <div><p className="font-semibold text-primary">Compte-rendu structuré</p>
+              <p className="mt-1 font-mono text-xs text-muted-foreground">{report.id}</p></div>
+          </div>
+          <CardContent className="p-5">
+            {report.status === "DRAFT" && report.deterministic_content.review_status !== "APPROVED" &&
+              <div className="mb-4"><ScreenState>Le rapport pourra être publié après approbation de l’analyse.</ScreenState></div>}
+            <ReportContent report={report} />
+          </CardContent>
+        </Card>}
+      </div>
+      <Card className="gap-3 py-4">
+        <CardHeader className="px-4"><CardTitle>Rapports publiés</CardTitle></CardHeader>
+        <CardContent className="grid gap-2 px-4">
+          {published === null && <ScreenState loading>Chargement…</ScreenState>}
+          {published?.length === 0 && <ScreenState>Aucun rapport publié.</ScreenState>}
+          {published?.map((entry) => <Button key={entry.id} variant="outline" onClick={() => {
+            setSelected(undefined)
+            setMissing(false)
+            setReport(entry)
+          }} className="justify-start"><Icon name="description" />{displayDate(entry.deterministic_content.exam_date)}</Button>)}
+        </CardContent>
+      </Card>
+    </div>
+  </>
+
   return <Card>
     <CardHeader><CardTitle>Rapports</CardTitle></CardHeader>
     <CardContent className="space-y-4">
-      {doctor && <div className="flex flex-wrap gap-2">
-        {exams.map((record) => <Button key={record.id} disabled={busy}
-          variant={selected === record.id ? "default" : "outline"} onClick={() => setSelected(record.id)}>
-          {record.exam_date}</Button>)}
-      </div>}
-      {doctor && selected && missing && <p>Aucun rapport pour cet examen.</p>}
-      {doctor && selected && !missing && !report && <p role="status">Chargement du rapport…</p>}
-      {doctor && report && <ReportContent report={report} publish={() => void publish(report)} busy={busy} />}
       {published === null && <p role="status">Chargement des rapports publiés…</p>}
       {published?.length === 0 && <p>Aucun rapport publié.</p>}
-      {published?.filter((entry) => !doctor || entry.id !== report?.id)
-        .map((entry) => <ReportContent key={entry.id} report={entry} />)}
+      {published?.map((entry) => <ReportContent key={entry.id} report={entry} />)}
     </CardContent>
   </Card>
 }
 
-function ReportContent({ report, publish, busy }: { report: Report; publish?: () => void; busy?: boolean }) {
+function ReportContent({ report }: { report: Report }) {
   const content = report.deterministic_content
   return <article className="space-y-3 rounded-md border p-4" aria-label={`Rapport du ${content.exam_date}`}
     data-report-exam={content.exam_ref}>
@@ -709,8 +752,6 @@ function ReportContent({ report, publish, busy }: { report: Report; publish?: ()
         <TableCell>{measurement.segmentation_model_version}</TableCell>
       </TableRow>)}</TableBody>
     </Table> : <p>Aucune mesure précédente.</p>}
-    {publish && report.status === "DRAFT" && <Button disabled={busy || content.review_status !== "APPROVED"}
-      onClick={publish}>Publier le rapport</Button>}
   </article>
 }
 
