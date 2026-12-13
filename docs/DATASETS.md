@@ -33,3 +33,11 @@ The Task01 methods report that the released scans were skull-stripped with manua
 The Phase 3 bootstrap uses MONAI's `brats_mri_segmentation` **0.5.4**, licensed under **Apache-2.0**. The bundle metadata and inference configuration describe aligned MRI with 1 mm isotropic spacing, four float32 input channels in order `T1c, T1, T2, FLAIR`, and three sigmoid-thresholded output channels in order `TC, WT, ET`. The inference patches have spatial dimensions divisible by 8. The model identifies BraTS 2018 as its source data. [Licence](https://huggingface.co/MONAI/brats_mri_segmentation/blob/0.5.4/LICENSE) · [Metadata](https://huggingface.co/MONAI/brats_mri_segmentation/blob/0.5.4/configs/metadata.json) · [Inference configuration](https://huggingface.co/MONAI/brats_mri_segmentation/blob/0.5.4/configs/inference.json)
 
 Checkpoint `models/model.pt` from release 0.5.4 has SHA-256 `860ccb3f1c21c99d0410ad8a1ac4ef6b8fab60cec0a503b0ba42675741a750ae`. The checkpoint stays under ignored `data/`.
+
+The bundle input order reads MSD fourth-axis indices **2, 1, 3, 0** for `T1CE, T1, T2, FLAIR`. The bundle's channel definitions identify indices 0, 1, and 2 as TC, WT, and ET. After sigmoid and a 0.5 threshold, label conversion uses the precedence in the published inference configuration. ET wins over TC, and TC wins over WT. The stored mask uses the project's MSD IDs, where ET is 3, TC outside ET is 2, WT outside TC and ET is 1, and all remaining voxels are 0. Precedence includes any predicted child voxel in its parent region when the channels disagree.
+
+| API region name | Mask labels |
+| --- | --- |
+| `whole_tumor` (WT) | 1, 2, 3 |
+| `tumor_core` (TC) | 2, 3 |
+| `enhancing_tumor` (ET) | 3 |
