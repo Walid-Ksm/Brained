@@ -43,3 +43,9 @@ The bundle input order reads MSD fourth-axis indices **2, 1, 3, 0** for `T1CE, T
 | `enhancing_tumor` (ET) | 3 |
 
 Preprocessing version `msd-monai-nonzero-v1` applies float32, channel-wise normalization to nonzero voxels on the supplied 1 mm grid. Sliding-window inference defaults to a 96 × 96 × 96 ROI, window batch size 1, and overlap 0.5. The mask is written on the original grid. CUDA windows use mixed precision with CPU aggregation. The configured ROI and device, effective device, and checkpoint checksum are recorded for each run.
+
+## Phase 3 holdout and overlap
+
+The [fixed Task01 holdout](../ai/evaluation/msd_task01_holdout.txt) contains 48 of 484 training cases (9.9%). The list ranks the dataset manifest IDs by SHA-256 of `msd-task01-holdout-v1:<case ID>`, excluding the existing feasibility case `BRATS_457`, and takes the first 48. The 436 other cases supply nnU-Net planning, benchmarking, training, and internal fold validation. The holdout is frozen for this project and excluded from each of those steps.
+
+**MONAI bootstrap metrics are possibly optimistic.** The MSD paper describes Task01 as a subset of BraTS 2016 and 2017. The MONAI metadata names BraTS 2018 as its model data source, and a published analysis reports that the 2017 and 2018 challenges shared the 285 training cases. Exact patient-level intersection with these MSD aliases and the released checkpoint was not established. The three-case smoke evaluation is scoped to pipeline verification. [MSD dataset paper](https://arxiv.org/html/1902.09063#Sx2.SSx1.SSSx1) · [BraTS 2017–2018 cohort comparison](https://pmc.ncbi.nlm.nih.gov/articles/PMC6700294/) · [Bundle metadata](https://huggingface.co/MONAI/brats_mri_segmentation/blob/0.5.4/configs/metadata.json)
