@@ -101,3 +101,23 @@ Run the internal FastAPI service with `python -m uvicorn app:app --app-dir ai/se
 3. Run the setup, filtering and planning cells in order, then run **Step 1** to print the GPU and measured five-epoch benchmark result.
 4. Run **Step 2A** for `3d_fullres` or **Step 2B** for `2d`. The selected cell trains fold 0 using the verified 50-epoch trainer.
 5. Run **Export**. Download the printed ZIP from the runtime file browser and keep its printed SHA-256 with it.
+
+## Phase 4 local services
+
+Run from the project root with Java 21 and Docker Compose. Create local-only credentials once and keep `.env` untracked.
+
+```powershell
+if (!(Test-Path .env)) {
+  'DEMO_PASSWORD','WORKER_CLIENT_SECRET','DB_PASSWORD','MINIO_ROOT_PASSWORD' |
+    ForEach-Object { "$_=$([guid]::NewGuid().ToString('N'))" } |
+    Set-Content .env -Encoding utf8
+}
+mvn.cmd -f services/pom.xml package
+docker compose --profile phase4 build gateway patient imaging analysis dashboard segmentation minio
+docker compose --profile phase4 up -d --no-build gateway
+python -m tests.phase4_e2e roles
+python -m tests.phase4_e2e recovery
+python -m tests.phase4_e2e full
+```
+
+The gateway listens on `127.0.0.1:8080` and Keycloak on `localhost:8180`. Users `doctor-a`, `doctor-b`, `patient-a`, `patient-b`, and `admin` use `DEMO_PASSWORD` from `.env`. The full test consumes the downloaded MONAI bundle and the public Task01 `BRATS_457` image. It checks login, upload, persistent processing, result, review, dashboard and audit.

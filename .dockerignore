@@ -6,3 +6,8 @@ data/
 **/*.nii*
 **/*.pt
 **/*.pth
+**/node_modules/
+**/dist/
+**/*.jar.original
+**/target/classes/
+**/target/test-classes/

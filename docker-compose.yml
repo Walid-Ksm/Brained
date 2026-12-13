@@ -1,3 +1,13 @@
+x-oidc: &oidc
+  OIDC_ISSUER: http://localhost:8180/realms/brained
+  OIDC_JWKS: http://keycloak:8180/realms/brained/protocol/openid-connect/certs
+  OIDC_AUDIENCE: brained
+x-storage: &storage
+  S3_ENDPOINT: http://minio:9000
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:-brained-local}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-}
+  S3_BUCKET: brained
+
 services:
   mock-api:
     build:
@@ -10,3 +20,186 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+  keycloak:
+    profiles: [phase4]
+    image: quay.io/keycloak/keycloak:26.2.5
+    command: [start-dev, --import-realm, --http-port=8180]
+    environment:
+      KC_HOSTNAME: http://localhost:8180
+      KC_HEALTH_ENABLED: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      WORKER_CLIENT_SECRET: ${WORKER_CLIENT_SECRET:-}
+    ports: ["127.0.0.1:8180:8180"]
+    volumes:
+      - ./deploy/keycloak/brained-realm.json:/opt/keycloak/data/import/brained-realm.json:ro
+      - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; grep -q \"200 OK\" <&3'"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  minio:
+    profiles: [phase4]
+    image: brained-minio:phase4
+    build:
+      context: deploy/minio
+    command: [server, /data]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-brained-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+    volumes: [minio-data:/data]
+  storage-init:
+    profiles: [phase4]
+    image: brained-segmentation:phase4
+    entrypoint: [python, /deploy/init_storage.py]
+    environment: *storage
+    volumes: [./deploy/init_storage.py:/deploy/init_storage.py:ro]
+    depends_on: [minio]
+  segmentation:
+    profiles: [phase4]
+    image: brained-segmentation:phase4
+    build:
+      context: .
+      dockerfile: ai/segmentation-service/Dockerfile
+    environment:
+      <<: *oidc
+      SEG_DEVICE: cpu
+      SEG_S3_ENDPOINT: http://minio:9000
+      SEG_S3_BUCKET: brained
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-brained-local}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-}
+      AWS_DEFAULT_REGION: us-east-1
+      OMP_NUM_THREADS: "4"
+    volumes: [./data/models:/app/data/models:ro]
+    depends_on:
+      keycloak: {condition: service_healthy}
+      storage-init: {condition: service_completed_successfully}
+  patient-db:
+    profiles: [phase4]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: patient
+      POSTGRES_USER: patient
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+    volumes: [patient-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "patient", "-d", "patient"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  patient:
+    profiles: [phase4]
+    build:
+      context: .
+      dockerfile: services/patient-service/Dockerfile
+    environment:
+      <<: *oidc
+      DB_URL: jdbc:postgresql://patient-db:5432/patient
+      DB_USER: patient
+      DB_PASSWORD: ${DB_PASSWORD:-}
+    depends_on:
+      patient-db: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+  imaging-db:
+    profiles: [phase4]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: imaging
+      POSTGRES_USER: imaging
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+    volumes: [imaging-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "imaging", "-d", "imaging"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  imaging:
+    profiles: [phase4]
+    build:
+      context: .
+      dockerfile: services/imaging-service/Dockerfile
+    environment:
+      <<: [*oidc, *storage]
+      DB_URL: jdbc:postgresql://imaging-db:5432/imaging
+      DB_USER: imaging
+      DB_PASSWORD: ${DB_PASSWORD:-}
+    depends_on:
+      imaging-db: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      storage-init: {condition: service_completed_successfully}
+      patient: {condition: service_started}
+  analysis-db:
+    profiles: [phase4]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: analysis
+      POSTGRES_USER: analysis
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+    volumes: [analysis-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "analysis", "-d", "analysis"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  analysis:
+    profiles: [phase4]
+    build:
+      context: .
+      dockerfile: services/analysis-service/Dockerfile
+    environment:
+      <<: [*oidc, *storage]
+      DB_URL: jdbc:postgresql://analysis-db:5432/analysis
+      DB_USER: analysis
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      WORKER_CLIENT_SECRET: ${WORKER_CLIENT_SECRET:-}
+      WORKER_STALE_SECONDS: ${WORKER_STALE_SECONDS:-600}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+    depends_on:
+      analysis-db: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      segmentation: {condition: service_started}
+      imaging: {condition: service_started}
+      dashboard: {condition: service_started}
+  dashboard-db:
+    profiles: [phase4]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: dashboard
+      POSTGRES_USER: dashboard
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+    volumes: [dashboard-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "dashboard", "-d", "dashboard"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  dashboard:
+    profiles: [phase4]
+    build:
+      context: .
+      dockerfile: services/dashboard-service/Dockerfile
+    environment:
+      <<: *oidc
+      DB_URL: jdbc:postgresql://dashboard-db:5432/dashboard
+      DB_USER: dashboard
+      DB_PASSWORD: ${DB_PASSWORD:-}
+    depends_on:
+      dashboard-db: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      patient: {condition: service_started}
+  gateway:
+    profiles: [phase4]
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    environment: *oidc
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: [keycloak, patient, imaging, analysis, dashboard]
+
+volumes:
+  keycloak-data:
+  minio-data:
+  patient-db:
+  imaging-db:
+  analysis-db:
+  dashboard-db:

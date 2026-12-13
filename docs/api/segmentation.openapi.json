@@ -94,6 +94,11 @@
             "title": "Mask Key",
             "type": "string"
           },
+          "measurements": {
+            "additionalProperties": true,
+            "title": "Measurements",
+            "type": "object"
+          },
           "provenance": {
             "additionalProperties": true,
             "title": "Provenance",
@@ -108,7 +113,8 @@
           "mask_key",
           "storage",
           "provenance",
-          "distances_mm"
+          "distances_mm",
+          "measurements"
         ],
         "title": "SegmentationResponse",
         "type": "object"
@@ -152,6 +158,12 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
       }
     }
   },
@@ -218,6 +230,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Segment"
       }
     }
