@@ -4,7 +4,7 @@ The commit column records the latest implementation or evidence commit for each 
 
 | Phase | Status | Branch | Last commit | Evidence | UNVERIFIED | Decisions or actions needed |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 · Mock and contracts | Reopened for contract alignment | Pending | — | [Initial verification](docs/evidence/phase-0.md), [gap audit](docs/evidence/phase-3b/phase-0-audit.md) | Remaining gaps are listed in the audit | — |
+| 0 · Mock and contracts | Complete | `phase-0-contract` | `1b4124a54630af99252d10de9d5ab3ed4b5dd148` | [Closure verification](docs/evidence/phase-0-closure.md), [OpenAPI](docs/api/mock-api.openapi.json) | Real authorization and restart recovery await Phase 4 | — |
 | 1 · Geometry and measures | Complete | `phase-1-state` | `55b59b58808e1381d8a7b031492e82fbcd7e5b90` | [Verification](docs/evidence/phase-1.md) | Reference-case work covered one Task01 case | — |
 | 2 · Viewer proof of concept | Pending | Pending | — | — | — | Library choice authorized in autopilot |
 | 3 · Segmentation and follow-up | Complete | `phase-3b-evaluation` | `8fc5f2aed42ffed777eddbb7829f8e196d91c07d` | [Hardware](docs/evidence/phase-3/inference.md), [48-case evaluation](docs/evidence/phase-3b/evaluation.md), [parity](docs/evidence/phase-3b/bundle-parity.md), [AWS cell](docs/evidence/phase-3b/aws-task01.md) | Live MinIO integration and hosted notebook download | No action required for the completed evaluation |
