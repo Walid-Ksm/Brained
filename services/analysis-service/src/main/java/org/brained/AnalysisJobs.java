@@ -52,6 +52,16 @@ class AnalysisJobs {
             .orElseThrow(Api::missing);
     }
 
+    View latest(String exam) {
+        return db.sql("select * from analysis where exam_ref=:exam order by created_at desc,id limit 1")
+            .param("exam", exam).query(this::from).optional().orElseThrow(Api::missing).view;
+    }
+
+    String mask(String id) {
+        return db.sql("select mask_key from analysis where id=:id and mask_key is not null")
+            .param("id", id).query(String.class).optional().orElseThrow(Api::missing);
+    }
+
     @Transactional
     View create(String exam, String patient, LocalDate date, String owner, Object sequences, String correlation) {
         String id = Api.id();

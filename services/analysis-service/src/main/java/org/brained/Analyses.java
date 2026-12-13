@@ -16,9 +16,11 @@ class Analyses {
     private final AnalysisJobs jobs;
     private final PlatformClient imaging;
     private final PlatformClient patients;
-    Analyses(AnalysisJobs jobs, @Value("${IMAGING_URL:http://imaging:8080}") String imaging,
+    private final AnalysisWorker worker;
+    Analyses(AnalysisJobs jobs, AnalysisWorker worker, @Value("${IMAGING_URL:http://imaging:8080}") String imaging,
              @Value("${PATIENT_URL:http://patient:8080}") String patient) {
         this.jobs = jobs;
+        this.worker = worker;
         this.imaging = new PlatformClient(imaging, Duration.ofSeconds(10));
         this.patients = new PlatformClient(patient, Duration.ofSeconds(10));
     }
@@ -42,6 +44,21 @@ class Analyses {
         var job = jobs.get(id);
         patients.get("/api/v1/patients/{id}", caller, job.patient());
         return job.view();
+    }
+
+    @GetMapping("/api/v1/analyses")
+    AnalysisJobs.View latest(@AuthenticationPrincipal Jwt caller, @RequestParam("exam_id") String exam) {
+        Api.require(Api.doctor(caller));
+        imaging.get("/api/v1/exams/{id}", caller, exam);
+        return jobs.latest(exam);
+    }
+
+    @GetMapping(value = "/api/v1/analyses/{id}/mask.nii.gz", produces = "application/octet-stream")
+    org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody mask(
+            @AuthenticationPrincipal Jwt caller, @PathVariable String id) {
+        requireDoctor(caller, id);
+        var stream = worker.openMask(jobs.mask(id));
+        return response -> { try (stream) { stream.transferTo(response); } };
     }
 
     @PostMapping("/api/v1/analyses/{id}/retry")

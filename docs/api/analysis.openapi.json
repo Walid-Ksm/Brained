@@ -20,6 +20,7 @@
         },
         "type": "object"
       },
+      "StreamingResponseBody": {},
       "View": {
         "properties": {
           "attemptCount": {
@@ -75,6 +76,34 @@
   "openapi": "3.1.0",
   "paths": {
     "/api/v1/analyses": {
+      "get": {
+        "operationId": "latest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "exam_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "analyses"
+        ]
+      },
       "post": {
         "operationId": "create",
         "parameters": [
@@ -133,6 +162,36 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "analyses"
+        ]
+      }
+    },
+    "/api/v1/analyses/{id}/mask.nii.gz": {
+      "get": {
+        "operationId": "mask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
                 }
               }
             },

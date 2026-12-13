@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 interface ExamStorage {
     void put(String key, InputStream bytes, long size);
+    InputStream open(String key);
     void delete(String key);
 }
 
@@ -36,6 +37,14 @@ class MinioExamStorage implements ExamStorage {
             client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(key).build());
         } catch (Exception error) {
             org.slf4j.LoggerFactory.getLogger(getClass()).warn("Failed to roll back an exam object");
+        }
+    }
+
+    public InputStream open(String key) {
+        try {
+            return client.getObject(GetObjectArgs.builder().bucket(bucket).object(key).build());
+        } catch (Exception error) {
+            throw new Api.Failure(503, "STORAGE_UNAVAILABLE", "Private object storage is unavailable.");
         }
     }
 }

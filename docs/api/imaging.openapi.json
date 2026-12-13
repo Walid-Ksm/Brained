@@ -92,7 +92,8 @@
           }
         },
         "type": "object"
-      }
+      },
+      "StreamingResponseBody": {}
     }
   },
   "info": {
@@ -197,6 +198,36 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/Exam"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/{id}/flair.nii.gz": {
+      "get": {
+        "operationId": "flair",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
                 }
               }
             },

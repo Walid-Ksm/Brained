@@ -89,6 +89,14 @@ class AnalysisWorker {
         return (String) Objects.requireNonNull(response).get("access_token");
     }
 
+    java.io.InputStream openMask(String key) {
+        try {
+            return objects.getObject(GetObjectArgs.builder().bucket(bucket).object(key).build());
+        } catch (Exception error) {
+            throw new org.brained.common.Api.Failure(503, "STORAGE_UNAVAILABLE", "Private object storage is unavailable.");
+        }
+    }
+
     private void process(AnalysisJobs.Row row) {
         long start = System.nanoTime();
         try {

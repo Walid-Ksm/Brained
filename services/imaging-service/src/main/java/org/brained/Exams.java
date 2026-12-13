@@ -110,6 +110,16 @@ class Exams {
             """).param("p", patient).query((rs, row) -> fromRow(rs)).list();
     }
 
+    @GetMapping(value = "/{id}/flair.nii.gz", produces = "application/octet-stream")
+    org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody flair(
+            @AuthenticationPrincipal Jwt caller, @PathVariable String id) {
+        Api.require(Api.doctor(caller));
+        String key = one(caller, id).sequences().stream().filter(item -> item.sequenceType().equals("FLAIR"))
+            .findFirst().orElseThrow(Api::missing).storageKey();
+        var stream = objects.open(key);
+        return response -> { try (stream) { stream.transferTo(response); } };
+    }
+
     private Exam fromRow(java.sql.ResultSet row) throws SQLException {
         try {
             return new Exam(row.getString(1), row.getString(2), row.getObject(3, LocalDate.class),
