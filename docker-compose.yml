@@ -8,7 +8,7 @@ x-storage: &storage
   S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-}
   S3_BUCKET: brained
 x-java-health: &java-health
-  test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /api/v1/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; grep -q \"200 OK\" <&3'"]
+  test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /api/v1/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; grep -q \"^HTTP/1.1 200\" <&3'"]
   interval: 5s
   timeout: 4s
   retries: 24

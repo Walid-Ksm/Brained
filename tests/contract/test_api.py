@@ -3,7 +3,7 @@ import os
 import struct
 import time
 import unittest
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from uuid import uuid4
 
 import httpx
@@ -161,7 +161,9 @@ class ApiContractTests(unittest.TestCase):
 
     def test_analysis_review_and_evolution(self):
         expected_measurements = []
-        for exam_date, decision in (("2025-02-10", "APPROVED"), ("2025-01-10", "REJECTED")):
+        first_date = date(1900, 1, 1) + timedelta(days=uuid4().int % 45000)
+        second_date = first_date + timedelta(days=30)
+        for exam_date, decision in ((second_date.isoformat(), "APPROVED"), (first_date.isoformat(), "REJECTED")):
             exam = self.success(self.upload(exam_date), 201)
             analysis = self.create_analysis(exam["id"])
             route = f"analyses/{analysis['id']}"
@@ -199,13 +201,18 @@ class ApiContractTests(unittest.TestCase):
             self.error(self.client.post(f"{route}/review", json={"decision": decision}), 409, "INVALID_STATE")
             expected_measurements.append((exam_date, result["volume_cm3"], model_version))
 
-        evolution = self.success(self.client.get(f"patients/{self.patient_ref}/evolution"), 200)
-        measurements = [
-            (item["date"], item["volume_cm3"], item["segmentation_model_version"])
-            for item in evolution["measurements"]
-        ]
-        for expected in expected_measurements:
-            self.assertIn(expected, measurements)
+        deadline = time.monotonic() + self.poll_timeout
+        while time.monotonic() < deadline:
+            evolution = self.success(self.client.get(f"patients/{self.patient_ref}/evolution"), 200)
+            measurements = [
+                (item["date"], item["volume_cm3"], item["segmentation_model_version"])
+                for item in evolution["measurements"]
+            ]
+            if all(expected in measurements for expected in expected_measurements):
+                break
+            time.sleep(0.1)
+        else:
+            self.fail(f"Evolution did not publish the expected completed measurements: {expected_measurements}")
         dates = [item[0] for item in measurements]
         self.assertEqual(dates, sorted(dates))
         self.assertIs(evolution["mixed_model_versions"], len({item[2] for item in measurements}) > 1)

@@ -76,7 +76,7 @@ class Exams {
                 uploaded.add(sequence.storageKey());
             }
             return transaction.execute(status -> {
-                var now = Instant.now();
+                var now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
                 db.sql("insert into exam(id,patient_ref,exam_date,created_at) values(:id,:p,:d,:c)")
                     .param("id", id).param("p", patient).param("d", date).param("c", java.sql.Timestamp.from(now)).update();
                 db.sql("insert into exam_sequences(exam_id, content) values(:id,cast(:content as jsonb))")
