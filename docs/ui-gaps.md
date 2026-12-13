@@ -11,3 +11,4 @@
 - P3 — Patient access to MRI volumes and masks is unavailable. An explicit viewer state accompanies measurements from the published report only.
 - P4 — Signed PDFs and narrative summaries are unavailable. The patient can read the published structured report in the portal.
 - P5 — The API supplies observed volumes. The graph explains how to read them and omits clinical trend labels, forecasts and recommendations.
+- Sign-in — Password reset and a 30-day session are unavailable. Certification and regulatory-compliance claims are omitted.

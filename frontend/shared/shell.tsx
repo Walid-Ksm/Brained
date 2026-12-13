@@ -1,4 +1,6 @@
-import type { FormEventHandler, ReactNode } from "react"
+"use client"
+
+import { useState, type FormEventHandler, type ReactNode } from "react"
 import { cn } from "./cn"
 import { Alert, AlertDescription } from "./ui/alert"
 import { Badge } from "./ui/badge"
@@ -118,6 +120,7 @@ function ErrorNotice({ message }: { message: string }) {
 export function SignIn({ doctor, loading, busy, error, onSubmit }: {
   doctor: boolean; loading: boolean; busy: boolean; error: string; onSubmit: FormEventHandler<HTMLFormElement>
 }) {
+  const [visible, setVisible] = useState(false)
   const doctorLink = process.env.NEXT_PUBLIC_DOCTOR_PORTAL_URL ?? "http://127.0.0.1:3100"
   const patientLink = process.env.NEXT_PUBLIC_PATIENT_PORTAL_URL ?? "http://127.0.0.1:3200"
   return <div className="flex min-h-screen flex-col">
@@ -150,7 +153,15 @@ export function SignIn({ doctor, loading, busy, error, onSubmit }: {
                 <Label htmlFor="username">Identifiant</Label>
                 <Input id="username" name="username" autoComplete="username" required />
                 <Label htmlFor="password">Mot de passe</Label>
-                <Input id="password" name="password" type="password" autoComplete="current-password" required />
+                <div className="relative">
+                  <Input id="password" name="password" type={visible ? "text" : "password"}
+                    className="pr-11" autoComplete="current-password" required />
+                  <Button type="button" size="icon-sm" variant="ghost" aria-pressed={visible}
+                    aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
+                    onClick={() => setVisible(!visible)}><Icon name={visible ? "visibility_off" : "visibility"} /></Button>
+                </div>
+                <p className="text-xs text-muted-foreground">Réinitialisation du mot de passe indisponible sur ce portail.</p>
                 <Button className="mt-2 h-10" disabled={busy}>Se connecter<Icon name="arrow_forward" /></Button>
               </form>}
           </CardContent>
