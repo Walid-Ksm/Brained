@@ -146,12 +146,6 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
     async function restore() {
       const current = ++request
       const segments = window.location.hash.replace(/^#\/?/, "").split("/")
-      if (!doctor) {
-        const patientRoutes: Record<string, Section> = { home: "Accueil", exams: "Examens", evolution: "Évolution", reports: "Rapports" }
-        setSection(patientRoutes[segments[0]] ?? "Accueil")
-        if (!segments[0]) window.history.replaceState(null, "", "#/home")
-        return
-      }
       if (segments[0] === "exams" && segments[1]) {
         try {
           setAnalysis(null)
@@ -168,6 +162,12 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
           if (active && current === request) showError(failure)
           return
         }
+      }
+      if (!doctor) {
+        const patientRoutes: Record<string, Section> = { home: "Accueil", exams: "Examens", evolution: "Évolution", reports: "Rapports" }
+        setSection(patientRoutes[segments[0]] ?? "Accueil")
+        if (!segments[0]) window.history.replaceState(null, "", "#/home")
+        return
       }
       const owner = patients.find((entry) => encodeURIComponent(entry.id) === segments[1])
       if (segments[0] === "patients" && owner) {
@@ -324,7 +324,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
     return <SignIn doctor={doctor} loading={session === "loading"} busy={busy} error={error} onSubmit={login} />
   }
 
-  return <PortalShell doctor={doctor} current={section} items={items} context={patient?.id} error={error}
+  return <PortalShell doctor={doctor} current={!doctor && section === "Visualiseur" ? "Examens" : section}
+    items={items} context={patient?.id} error={error}
     navigate={(newSection) => go(newSection as Section)}
     logout={() => void action(async () => {
         await fetch("/api/session", { method: "DELETE" })
@@ -351,9 +352,12 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       {doctor && patient && section === "Examens" && <DoctorDossier patient={patient} exams={exams}
         loading={loadingExams} open={selectExam} navigate={go} showError={showError} />}
       {!doctor && section === "Accueil" && <PatientHome exams={exams} reports={patientReports}
-        series={evolution} loading={loadingExams} navigate={go} />}
+        series={evolution} loading={loadingExams} navigate={go} openExam={selectExam} />}
       {!doctor && patient && section === "Examens" && <PatientExamList exams={exams} loading={loadingExams}
-        reports={patientReports} openReports={() => go("Rapports")} />}
+        reports={patientReports} open={selectExam} />}
+      {!doctor && exam && section === "Visualiseur" && <PatientExamDetail exam={exam}
+        report={patientReports?.find((entry) => entry.deterministic_content.exam_ref === exam.id)}
+        loading={patientReports === null} back={() => go("Examens")} openReports={() => go("Rapports")} />}
       {doctor && patient && section === "Import" && <UploadPanel key={patient.id} patient={patient}
         busy={busy} onUpload={upload} back={() => go("Examens")} />}
       {doctor && exam && section === "Visualiseur" && <>
@@ -414,9 +418,9 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
   </PortalShell>
 }
 
-function PatientHome({ exams, reports, series, loading, navigate }: {
+function PatientHome({ exams, reports, series, loading, navigate, openExam }: {
   exams: Exam[]; reports: Report[] | null; series: Evolution | null; loading: boolean
-  navigate: (section: Section) => void
+  navigate: (section: Section) => void; openExam: (exam: Exam) => void
 }) {
   const latestExam = exams[0]
   const latestReport = reports?.[0]
@@ -451,7 +455,7 @@ function PatientHome({ exams, reports, series, loading, navigate }: {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon name="radiology" className="text-primary" />Dernière imagerie</CardTitle></CardHeader>
         <CardContent className="space-y-3">{latestExam ?
           <><p>IRM cérébrale du {displayDate(latestExam.exam_date)}</p><Button variant="outline"
-            onClick={() => navigate("Examens")}>Consulter mes examens<Icon name="arrow_forward" /></Button></> :
+            onClick={() => openExam(latestExam)}>Consulter l’examen<Icon name="arrow_forward" /></Button></> :
           <ScreenState loading={loading}>{loading ? "Chargement des examens…" : "Aucun examen disponible."}</ScreenState>}</CardContent>
       </Card>
       <Card className="gap-3">
@@ -465,8 +469,8 @@ function PatientHome({ exams, reports, series, loading, navigate }: {
   </>
 }
 
-function PatientExamList({ exams, reports, loading, openReports }: {
-  exams: Exam[]; reports: Report[] | null; loading: boolean; openReports: () => void
+function PatientExamList({ exams, reports, loading, open }: {
+  exams: Exam[]; reports: Report[] | null; loading: boolean; open: (exam: Exam) => void
 }) {
   return <>
     <PageHeading title="Historique de vos examens" description="Vos examens d’IRM cérébrale" />
@@ -488,13 +492,52 @@ function PatientExamList({ exams, reports, loading, openReports }: {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              {report ? <><StatusBadge value="PUBLISHED">Compte-rendu publié</StatusBadge>
-                <Button variant="outline" onClick={openReports}>Voir le compte-rendu<Icon name="arrow_forward" /></Button></> :
+              {report ? <StatusBadge value="PUBLISHED">Compte-rendu publié</StatusBadge> :
                 <span className="text-xs text-muted-foreground">{reports === null ? "Chargement des rapports…" : "Aucun compte-rendu publié"}</span>}
+              <Button variant="outline" data-exam-id={record.id} onClick={() => open(record)}>
+                Consulter l’examen<Icon name="arrow_forward" /></Button>
             </div>
           </CardContent>
         </Card>
       })}
+    </div>
+  </>
+}
+
+function PatientExamDetail({ exam, report, loading, back, openReports }: {
+  exam: Exam; report?: Report; loading: boolean; back: () => void; openReports: () => void
+}) {
+  const content = report?.deterministic_content
+  return <>
+    <PageHeading title={`Examen IRM du ${displayDate(exam.exam_date)}`} description="Détails de votre examen"
+      actions={<div className="flex gap-2">
+        <Button variant="outline" onClick={back}><Icon name="arrow_back" />Retour aux examens</Button>
+        {report && <Button onClick={openReports}><Icon name="description" />Voir le compte-rendu associé</Button>}
+      </div>} />
+    <div className="grid grid-cols-[minmax(0,1.65fr)_minmax(260px,1fr)] items-start gap-5">
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="border-b p-4"><CardTitle className="flex items-center gap-2">
+          <Icon name="radiology" className="text-primary" />Images de l’examen</CardTitle></CardHeader>
+        <div className="grid min-h-[350px] place-content-center justify-items-center gap-3 bg-mri-panel p-6 text-center text-slate-200">
+          <Icon name="lock" className="text-teal-200 [--icon-size:36px]" />
+          <h2 className="text-base font-semibold">Images indisponibles dans l’espace patient</h2>
+          <p className="max-w-xs text-sm text-slate-300">Les images IRM sont accessibles dans l’espace praticien.</p>
+        </div>
+      </Card>
+      <Card className="gap-4">
+        <CardHeader><CardTitle className="flex items-center gap-2">
+          <Icon name="insights" className="text-primary" />L’essentiel en chiffres</CardTitle></CardHeader>
+        <CardContent className="space-y-3">{content ? <>
+          <StatusBadge value="PUBLISHED">Compte-rendu publié</StatusBadge>
+          <div className="rounded-lg border bg-secondary p-4">
+            <p className="text-sm text-muted-foreground">Volume mesuré</p>
+            <p className="mt-2 font-mono text-2xl font-bold text-primary">{format.format(content.volume_cm3)} cm³</p></div>
+          <div className="rounded-lg border bg-accent p-4">
+            <p className="text-sm text-muted-foreground">Plus grande dimension en 3D</p>
+            <p className="mt-2 font-mono text-2xl font-bold text-accent-foreground">{format.format(content.max_diameter_mm)} mm</p></div>
+        </> : <ScreenState loading={loading}>{loading ? "Chargement du compte-rendu…" :
+          "Aucune mesure publiée pour cet examen."}</ScreenState>}</CardContent>
+      </Card>
     </div>
   </>
 }
