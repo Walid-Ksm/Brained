@@ -1,0 +1,19 @@
+# Project progress
+
+The commit column records the latest implementation or evidence commit for each phase. Progress-only commits are tracked in Git history.
+
+| Phase | Status | Branch | Last commit | Evidence | UNVERIFIED | Decisions or actions needed |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 · Mock and contracts | Reopened for contract alignment | Pending | — | [Initial verification](docs/evidence/phase-0.md), [gap audit](docs/evidence/phase-3b/phase-0-audit.md) | Remaining gaps are listed in the audit | — |
+| 1 · Geometry and measures | Complete | `phase-1-state` | `55b59b58808e1381d8a7b031492e82fbcd7e5b90` | [Verification](docs/evidence/phase-1.md) | Reference-case work covered one Task01 case | — |
+| 2 · Viewer proof of concept | Pending | Pending | — | — | — | Library choice authorized in autopilot |
+| 3 · Segmentation and follow-up | Complete | `phase-3b-evaluation` | `8fc5f2aed42ffed777eddbb7829f8e196d91c07d` | [Hardware](docs/evidence/phase-3/inference.md), [48-case evaluation](docs/evidence/phase-3b/evaluation.md), [parity](docs/evidence/phase-3b/bundle-parity.md), [AWS cell](docs/evidence/phase-3b/aws-task01.md) | Live MinIO integration and hosted notebook download | No action required for the completed evaluation |
+| 4 · Spring backbone | Pending | Pending | — | — | — | — |
+| 5 · Portals | Pending | Pending | — | — | — | — |
+| 6 · Classification | Pending | Pending | — | — | — | — |
+| 7a · Deterministic report | Pending | Pending | — | — | — | — |
+
+## Phase 3 checks for the local environment
+
+- **UNVERIFIED MinIO**. Start an approved MinIO installation, create a private bucket, then set `SEG_S3_ENDPOINT`, `SEG_S3_BUCKET` and the standard AWS credential environment variables. Run `python -m uvicorn app:app --app-dir ai/segmentation-service --port 8101` and send the four aligned NIfTI files to `POST http://127.0.0.1:8101/api/v1/segmentations` using multipart fields `T1`, `T1CE`, `T2` and `FLAIR`. Expect HTTP 201 with `storage: "s3"` and the corresponding private object in the bucket.
+- **UNVERIFIED hosted AWS download**. In Kaggle or Colab, set `HOLDOUT` in the setup cell, enable `DOWNLOAD_TASK01_FROM_AWS = True` in the optional cell and run it. Expect `Task01 is ready at … (484 labeled cases).` Stop there to verify download without training.
