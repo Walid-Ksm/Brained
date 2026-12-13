@@ -67,6 +67,19 @@ tar -xf data/Task01_BrainTumour.tar -C data Task01_BrainTumour/dataset.json Task
 
 The inspector validates the volume and mask grids, prints the shape, voxel spacing, affine, and units, and writes geometry JSON, volume and distance CSVs, and axial overlays to `data/phase-1/`. The `brain_surface` distance assumes skull-stripped, co-registered input. Supply one to three training case IDs after `--case`. See the [Phase 1 evidence](docs/evidence/phase-1.md).
 
+## Phase 2 viewer proof of concept
+
+From the project root, prepare the public sample and build the static viewer. The same FLAIR volume and expert mask are available in both viewers.
+
+```powershell
+.\.venv\Scripts\python.exe viewer-poc/prepare_demo.py
+npm.cmd ci --prefix viewer-poc
+npm.cmd run build --prefix viewer-poc
+python -m http.server 4178 --bind 127.0.0.1 --directory viewer-poc/dist
+```
+
+Open the [local viewer](http://127.0.0.1:4178/). To run the browser checks, stop that static server and run `npm.cmd test --prefix viewer-poc`, which starts its own server and uses Microsoft Edge. See the [viewer comparison](docs/evidence/viewer-poc.md).
+
 ## Phase 3 segmentation and evaluation
 
 Install the inference dependencies, then download `configs/inference.json` and `models/model.pt` from the [MONAI 0.5.4 bundle](https://huggingface.co/MONAI/brats_mri_segmentation/tree/0.5.4) into `data/models/brats_mri_segmentation/`, preserving the two subdirectories.
