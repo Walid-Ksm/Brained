@@ -27,3 +27,9 @@ The metadata specifies one 4D NIfTI image per case. The fourth axis is interpret
 The source split has 484 matched `imagesTr`/`labelsTr` cases and 266 `imagesTs` cases without distributed reference masks. Phase 1 inspects only `BRATS_457` from `imagesTr` and `labelsTr`, selected as the first training entry in the shipped manifest. It is a feasibility case, with no training, validation split, or accuracy evaluation. The image, reference mask, original metadata, and case-derived outputs live in gitignored `data/`. Phase 1 uses no model or weights.
 
 The Task01 methods report that the released scans were skull-stripped with manual refinements and co-registered to SRI24. The `brain_surface` measure assumes skull-stripped, co-registered input and derives its reference mask from the four input sequences. [Task01 preparation methods](https://arxiv.org/html/1902.09063#Sx2.SSx1.SSSx1)
+
+## MONAI BraTS MRI segmentation bundle
+
+The Phase 3 bootstrap uses MONAI's `brats_mri_segmentation` **0.5.4**, licensed under **Apache-2.0**. The bundle metadata and inference configuration describe aligned MRI with 1 mm isotropic spacing, four float32 input channels in order `T1c, T1, T2, FLAIR`, and three sigmoid-thresholded output channels in order `TC, WT, ET`. The inference patches have spatial dimensions divisible by 8. The model identifies BraTS 2018 as its source data. [Licence](https://huggingface.co/MONAI/brats_mri_segmentation/blob/0.5.4/LICENSE) · [Metadata](https://huggingface.co/MONAI/brats_mri_segmentation/blob/0.5.4/configs/metadata.json) · [Inference configuration](https://huggingface.co/MONAI/brats_mri_segmentation/blob/0.5.4/configs/inference.json)
+
+Checkpoint `models/model.pt` from release 0.5.4 has SHA-256 `860ccb3f1c21c99d0410ad8a1ac4ef6b8fab60cec0a503b0ba42675741a750ae`. The checkpoint stays under ignored `data/`.
