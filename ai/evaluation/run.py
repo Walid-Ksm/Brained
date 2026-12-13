@@ -3,6 +3,7 @@ import csv
 import json
 from pathlib import Path
 from statistics import mean, pstdev
+from tempfile import TemporaryDirectory
 
 import nibabel as nib
 import numpy as np
@@ -11,7 +12,7 @@ from ai.brats import REGION_LABELS
 from ai.geometry import validate_mask, validate_sequences, validate_volume
 from ai.segmentation import DEFAULT_ROI, InferenceConfig, Segmenter, load_msd_case
 from .metrics import evaluate_region
-from .visualize import save_worst_case
+from .visualize import save_dice_boxplot, save_worst_case
 
 HOLDOUT_PATH = Path(__file__).with_name("msd_task01_holdout.txt")
 LIMITATION = "possibly optimistic"
@@ -66,14 +67,21 @@ def main():
     parser.add_argument("--predictions", type=Path, default=Path("data/phase-3/heldout-predictions"))
     parser.add_argument("--output", type=Path, default=Path("docs/evidence/phase-3"))
     parser.add_argument("--figure", type=Path, default=Path("data/phase-3/worst-observed-case.png"))
-    parser.add_argument("--case", nargs="+", required=True)
+    parser.add_argument("--dice-boxplot", type=Path)
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--case", nargs="+")
+    selection.add_argument("--all-held-out", action="store_true")
     parser.add_argument("--infer", action="store_true")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--require-cuda", action="store_true", help="Fail the run if any inference falls back to CPU.")
     parser.add_argument("--roi", type=int, nargs=3, default=DEFAULT_ROI)
     args = parser.parse_args()
     allowed = set(HOLDOUT_PATH.read_text().split())
-    if len(args.case) != len(set(args.case)) or set(args.case) - allowed:
+    cases = sorted(allowed) if args.all_held_out else args.case
+    if len(cases) != len(set(cases)) or set(cases) - allowed:
         parser.error("Select distinct IDs from the fixed MSD holdout list.")
+    if args.require_cuda and (not args.infer or args.device != "cuda"):
+        parser.error("--require-cuda requires --infer --device cuda.")
     metadata = json.loads((args.dataset / "dataset.json").read_text(encoding="utf-8"))
     runtime = []
     if args.infer:
@@ -81,16 +89,24 @@ def main():
 
         torch.set_num_threads(4)
         model = Segmenter(InferenceConfig(args.device, tuple(args.roi)))
-        for case in args.case:
+        args.predictions.mkdir(parents=True, exist_ok=True)
+        for case in cases:
             path = args.predictions / f"{case}.nii.gz"
             sequences = load_msd_case(args.dataset, case, metadata)
-            record = model.predict(sequences, path)
+            with TemporaryDirectory(dir=args.predictions) as work:
+                staged = Path(work) / path.name
+                record = model.predict(sequences, staged)
+                if args.require_cuda and record["effective_device"] != "cuda":
+                    raise RuntimeError(f"{case} fell back from CUDA: {record['fallback_reason']}")
+                staged.replace(path)
             runtime.append({"case_id": case, **record})
             print(f"Predicted {case} on {record['effective_device']}", flush=True)
         (args.predictions / "provenance.json").write_text(json.dumps(runtime, indent=2), encoding="utf-8")
-    rows = evaluate(args.dataset, args.predictions, args.case)
+    rows = evaluate(args.dataset, args.predictions, cases)
     write_csv(args.output / "evaluation-per-case.csv", rows)
     write_csv(args.output / "evaluation-summary.csv", summarize(rows))
+    if args.dice_boxplot:
+        save_dice_boxplot(rows, args.dice_boxplot, LIMITATION)
     worst = min((row for row in rows if row["region"] == "whole_tumor"), key=lambda row: row["dice"])
     case = worst["case_id"]
     sequences = load_msd_case(args.dataset, case, metadata)
@@ -98,7 +114,7 @@ def main():
     prediction = nib.load(args.predictions / f"{case}.nii.gz")
     validate_mask(reference, validate_sequences(sequences))
     save_worst_case(sequences["FLAIR"], reference, prediction, case, worst["dice"], args.figure)
-    print(f"Scored {len(args.case)} cases. Lowest whole-tumor Dice: {case} ({worst['dice']:.3f}).")
+    print(f"Scored {len(cases)} cases ({LIMITATION}). Lowest whole-tumor Dice: {case} ({worst['dice']:.3f}).")
 
 
 if __name__ == "__main__":

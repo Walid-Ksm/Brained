@@ -2,6 +2,36 @@ import nibabel as nib
 import numpy as np
 from PIL import Image, ImageDraw
 
+from ai.brats import REGION_LABELS
+
+
+def save_dice_boxplot(rows, output, interpretation):
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    by_region = [[row["dice"] for row in rows if row["region"] == region] for region in REGION_LABELS]
+    figure = Figure(figsize=(8, 4.6), layout="constrained", facecolor="#f8fafc")
+    FigureCanvasAgg(figure)
+    axis = figure.subplots()
+    boxes = axis.boxplot(by_region, patch_artist=True, widths=0.45, showfliers=False)
+    colors = ("#216b8d", "#945037", "#27775e")
+    jitter = np.random.default_rng(0)
+    for index, (values, color, box) in enumerate(zip(by_region, colors, boxes["boxes"], strict=True), start=1):
+        box.set(facecolor=color, alpha=0.2)
+        offsets = jitter.uniform(-0.10, 0.10, len(values))
+        axis.scatter(index + offsets, values, s=13, zorder=3, color=color, alpha=0.62)
+    for median in boxes["medians"]:
+        median.set(color="#101828", linewidth=1.6)
+    axis.set(
+        ylim=(-0.015, 1.015), ylabel="Dice",
+        title=f"MSD Task01 holdout · {len(by_region[0])} cases · {interpretation}",
+    )
+    axis.set_xticks(range(1, 4), ["Whole tumor", "Tumor core", "Enhancing tumor"])
+    axis.set_axisbelow(True)
+    axis.grid(axis="y", alpha=0.25)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, dpi=160)
+
 
 def save_worst_case(image, reference, prediction, case, dice, output):
     flair, truth, predicted = (

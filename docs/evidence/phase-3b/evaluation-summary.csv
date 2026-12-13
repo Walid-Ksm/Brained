@@ -1,0 +1,10 @@
+region,metric,cases,defined,mean,std,interpretation
+whole_tumor,dice,48,48,0.7509465937430719,0.1417637508590864,possibly optimistic
+whole_tumor,hd95_mm,48,48,14.891445366996312,12.111461248438763,possibly optimistic
+whole_tumor,relative_volume_error,48,48,0.34218102370849823,0.18027957829184607,possibly optimistic
+tumor_core,dice,48,48,0.6612542175780408,0.3002700231639898,possibly optimistic
+tumor_core,hd95_mm,48,46,12.123337577064314,11.808696759758048,possibly optimistic
+tumor_core,relative_volume_error,48,48,0.412537608884629,0.30937290118406635,possibly optimistic
+enhancing_tumor,dice,48,48,0.6597060165665168,0.2844047468032807,possibly optimistic
+enhancing_tumor,hd95_mm,48,43,7.902242507168858,9.393264388989646,possibly optimistic
+enhancing_tumor,relative_volume_error,48,46,0.3348186673686575,0.2814760478282845,possibly optimistic
