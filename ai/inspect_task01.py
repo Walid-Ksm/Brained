@@ -7,22 +7,13 @@ import nibabel as nib
 import numpy as np
 from PIL import Image, ImageDraw
 
+from .brats import load_sequences
 from .geometry import validate_mask, validate_sequences
 from .measures import NearestPoints, STRUCTURE_MASKS, max_diameter_mm, nearest_structure_points, region_volumes_cm3
 
 DATASET = Path("data/Task01_BrainTumour")
 OUTPUT = Path("data/phase-1")
-MODALITY_NAMES = {"flair": "FLAIR", "t1w": "T1", "t1gd": "T1CE", "t2w": "T2"}
 COLORS = [(100, 185, 255), (255, 208, 88), (255, 107, 133)]
-
-
-def load_sequences(image, metadata):
-    channels = {int(index): MODALITY_NAMES[name.lower()] for index, name in metadata["modality"].items()}
-    if image.ndim != 4 or set(channels) != set(range(image.shape[3])) or len(channels) != 4:
-        raise ValueError("Expected one 4D Task01 image with exactly the four declared channels.")
-    if set(channels.values()) != set(MODALITY_NAMES.values()):
-        raise ValueError("Task01 metadata must declare each sequence exactly once.")
-    return channels, {name: image.slicer[..., index] for index, name in channels.items()}
 
 
 def save_overlay(image, label_image, tumor_labels, case_id, *, nearest: NearestPoints | None = None, surface=None):
