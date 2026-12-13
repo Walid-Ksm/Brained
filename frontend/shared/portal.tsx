@@ -413,8 +413,9 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       </>}
       {section === "Évolution" && (doctor ?
         <DoctorEvolution series={evolution} openReports={() => go("Rapports")} /> : <EvolutionPanel series={evolution} />)}
-      {patient && section === "Rapports" && <ReportsPanel doctor={doctor} patient={patient.id}
-        exams={exams} initialExam={exam?.id} showError={showError} />}
+      {patient && section === "Rapports" && (doctor ? <DoctorReports patient={patient.id}
+        exams={exams} initialExam={exam?.id} showError={showError} /> :
+        <PatientReports reports={patientReports} initialExam={exam?.id} />)}
   </PortalShell>
 }
 
@@ -752,8 +753,8 @@ function UploadPanel({ patient, busy, onUpload, back }: {
   </>
 }
 
-function ReportsPanel({ doctor, patient, exams, initialExam, showError }: {
-  doctor: boolean; patient: string; exams: Exam[]; initialExam?: string; showError: (error: unknown) => void
+function DoctorReports({ patient, exams, initialExam, showError }: {
+  patient: string; exams: Exam[]; initialExam?: string; showError: (error: unknown) => void
 }) {
   const [selected, setSelected] = useState(initialExam)
   const [report, setReport] = useState<Report | null>(null)
@@ -770,7 +771,7 @@ function ReportsPanel({ doctor, patient, exams, initialExam, showError }: {
   }, [patient, showError])
 
   useEffect(() => {
-    if (!doctor || !selected) return
+    if (!selected) return
     let active = true
     setMissing(false)
     setReport(null)
@@ -783,7 +784,7 @@ function ReportsPanel({ doctor, patient, exams, initialExam, showError }: {
         else showError(failure)
       })
     return () => { active = false }
-  }, [doctor, selected, showError])
+  }, [selected, showError])
 
   async function publish(draft: Report) {
     setBusy(true)
@@ -798,7 +799,7 @@ function ReportsPanel({ doctor, patient, exams, initialExam, showError }: {
     }
   }
 
-  if (doctor) return <>
+  return <>
     <PageHeading title="Compte-rendu d’IRM cérébrale" description="Consulter le rapport de l’examen et le publier après relecture" actions={
       report?.status === "DRAFT" ? <Button disabled={busy || report.deterministic_content.review_status !== "APPROVED"}
         onClick={() => void publish(report)}><Icon name="send" />Publier le rapport</Button> : undefined} />
@@ -850,14 +851,40 @@ function ReportsPanel({ doctor, patient, exams, initialExam, showError }: {
     </div>
   </>
 
-  return <Card>
-    <CardHeader><CardTitle>Rapports</CardTitle></CardHeader>
-    <CardContent className="space-y-4">
-      {published === null && <p role="status">Chargement des rapports publiés…</p>}
-      {published?.length === 0 && <p>Aucun rapport publié.</p>}
-      {published?.map((entry) => <ReportContent key={entry.id} report={entry} />)}
-    </CardContent>
-  </Card>
+}
+
+function PatientReports({ reports, initialExam }: { reports: Report[] | null; initialExam?: string }) {
+  const [selected, setSelected] = useState<string>()
+  const active = reports?.find((entry) => selected ? entry.id === selected :
+    entry.deterministic_content.exam_ref === initialExam) ?? reports?.[0]
+  return <>
+    <PageHeading title="Vos comptes-rendus médicaux" description="Consultez les comptes-rendus publiés dans votre espace." />
+    <Alert className="border-success/20 bg-success-bg">
+      <Icon name="verified_user" className="text-success" /><AlertDescription className="text-success">
+        Les comptes-rendus sont publiés après approbation par votre médecin.
+      </AlertDescription>
+    </Alert>
+    {reports === null && <ScreenState loading>Chargement des rapports publiés…</ScreenState>}
+    {reports?.length === 0 && <ScreenState icon="description">Aucun rapport publié.</ScreenState>}
+    {active && <div className="grid grid-cols-[270px_minmax(0,1fr)] items-start gap-5">
+      <div className="space-y-3">
+        {reports?.map((entry) => <Button variant="outline" key={entry.id} aria-pressed={entry.id === active.id}
+          onClick={() => setSelected(entry.id)}
+          className={`h-auto w-full justify-start gap-3 px-3 py-4 text-left ${entry.id === active.id ? "border-primary/35 bg-secondary text-primary" : ""}`}>
+          <Icon name="description" />
+          <span><span className="block font-semibold">Compte-rendu d’IRM</span>
+            <span className="mt-1 block text-xs text-muted-foreground">{displayDate(entry.deterministic_content.exam_date)}</span></span>
+        </Button>)}
+      </div>
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="gap-2 border-b bg-secondary p-5">
+          <CardTitle className="text-xl text-primary">Compte-rendu d’imagerie</CardTitle>
+          <p className="text-sm text-muted-foreground">Examen du {displayDate(active.deterministic_content.exam_date)}</p>
+        </CardHeader>
+        <CardContent className="p-5"><ReportContent report={active} /></CardContent>
+      </Card>
+    </div>}
+  </>
 }
 
 function ReportContent({ report }: { report: Report }) {

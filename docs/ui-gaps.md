@@ -9,3 +9,4 @@
 - P1 — Patient names, clinician identity and clinical conclusions are unavailable. The home displays actual exam and report summaries.
 - P2 — Scanner details, facility and clinical exam titles are unavailable. Cards show the exam date and a report indicator when publication is present.
 - P3 — Patient access to MRI volumes and masks is unavailable. An explicit viewer state accompanies measurements from the published report only.
+- P4 — Signed PDFs and narrative summaries are unavailable. The patient can read the published structured report in the portal.
