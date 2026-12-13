@@ -24,6 +24,7 @@ class AnalysisWorker {
     private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(AnalysisWorker.class);
     private final AnalysisJobs jobs;
     private final PlatformClient segmentation;
+    private final PlatformClient classifier;
     private final PlatformClient oidc;
     private final PlatformClient dashboard;
     private final MinioClient objects;
@@ -35,6 +36,7 @@ class AnalysisWorker {
 
     AnalysisWorker(AnalysisJobs jobs,
        @Value("${SEGMENTATION_URL:http://segmentation:8101}") String segmentation,
+       @Value("${CLASSIFICATION_URL:}") String classification,
        @Value("${OIDC_INTERNAL:http://keycloak:8180/realms/brained}") String oidc,
        @Value("${DASHBOARD_URL:http://dashboard:8080}") String dashboard,
        @Value("${S3_ENDPOINT}") String storage, @Value("${S3_ACCESS_KEY}") String access,
@@ -43,6 +45,7 @@ class AnalysisWorker {
        @Value("${WORKER_STALE_SECONDS:600}") long staleSeconds) {
         this.jobs = jobs;
         this.segmentation = new PlatformClient(segmentation, Duration.ofMinutes(5));
+        this.classifier = classification.isBlank() ? null : new PlatformClient(classification, Duration.ofSeconds(15));
         this.oidc = new PlatformClient(oidc, Duration.ofSeconds(10));
         this.dashboard = new PlatformClient(dashboard, Duration.ofSeconds(10));
         this.objects = MinioClient.builder().endpoint(storage).credentials(access, key).build();
@@ -100,7 +103,9 @@ class AnalysisWorker {
     private void process(AnalysisJobs.Row row) {
         long start = System.nanoTime();
         try {
-            Map<?, ?> output = segment(row);
+            var inference = infer(row);
+            Map<?, ?> output = inference.segmentation();
+            var prediction = inference.classification();
             Map<?, ?> provenance = (Map<?, ?>) output.get("provenance");
             Map<?, ?> measurements = (Map<?, ?>) output.get("measurements");
             String version = (String) provenance.get("version");
@@ -110,12 +115,12 @@ class AnalysisWorker {
             model.put("segmentation_version", version);
             model.put("weights_sha256", provenance.get("weights_sha256"));
             model.put("preprocessing_version", preprocessing);
-            model.put("classification_model", null);
-            model.put("classification_version", null);
+            model.put("classification_model", prediction == null ? null : prediction.get("model"));
+            model.put("classification_version", prediction == null ? null : prediction.get("version"));
             Map<String, Object> classification = new LinkedHashMap<>();
-            classification.put("status", "NOT_RUN");
-            classification.put("tumor_type", null);
-            classification.put("score", null);
+            classification.put("status", classifier == null ? "NOT_RUN" : prediction == null ? "FAILED" : "AVAILABLE");
+            classification.put("tumor_type", prediction == null ? null : prediction.get("tumor_type"));
+            classification.put("score", prediction == null ? null : prediction.get("score"));
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("volume_cm3", measurements.get("volume_cm3"));
             result.put("max_diameter_mm", measurements.get("max_diameter_mm"));
@@ -140,7 +145,9 @@ class AnalysisWorker {
         }
     }
 
-    private Map<?, ?> segment(AnalysisJobs.Row row) throws Exception {
+    record Inference(Map<?, ?> segmentation, Map<?, ?> classification) {}
+
+    private Inference infer(AnalysisJobs.Row row) throws Exception {
         var files = new LinkedMultiValueMap<String, Object>();
         var directory = Files.createTempDirectory("brained-analysis-");
         var paths = new ArrayList<Path>();
@@ -161,12 +168,34 @@ class AnalysisWorker {
                     throw new IOException("Sequence checksum mismatch");
                 files.add(type, new FileSystemResource(path));
             }
-            return segmentation.client().post().uri("/api/v1/segmentations")
+            var prediction = classify(row, files.getFirst("T1CE"));
+            var segmentationOutput = segmentation.client().post().uri("/api/v1/segmentations")
                 .headers(headers -> headers.setBearerAuth(token())).header("X-Correlation-ID", row.correlation())
                 .contentType(MediaType.MULTIPART_FORM_DATA).body(files).retrieve().body(Map.class);
+            return new Inference(segmentationOutput, prediction);
         } finally {
             for (Path path : paths) Files.deleteIfExists(path);
             Files.deleteIfExists(directory);
+        }
+    }
+
+    private Map<?, ?> classify(AnalysisJobs.Row row, Object t1ce) {
+        if (classifier == null) return null;
+        try {
+            var input = new LinkedMultiValueMap<String, Object>();
+            input.add("T1CE", Objects.requireNonNull(t1ce));
+            var result = classifier.client().post().uri("/api/v1/classifications")
+                .headers(headers -> headers.setBearerAuth(token())).header("X-Correlation-ID", row.correlation())
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(input).retrieve().body(Map.class);
+            if (result == null || !(result.get("tumor_type") instanceof String)
+                || !(result.get("score") instanceof Number)) {
+                throw new IllegalStateException("Invalid classification response");
+            }
+            return result;
+        } catch (RuntimeException error) {
+            LOG.warn("stage=classification outcome=FAILED analysis={} correlation={}",
+                row.view().id(), row.correlation());
+            return null;
         }
     }
 }

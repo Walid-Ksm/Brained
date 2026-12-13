@@ -84,6 +84,24 @@ services:
     depends_on:
       keycloak: {condition: service_healthy}
       storage-init: {condition: service_completed_successfully}
+  classification:
+    profiles: [phase6]
+    build:
+      context: .
+      dockerfile: ai/classification-service/Dockerfile
+      additional_contexts:
+        brained-runtime: service:segmentation
+    environment:
+      <<: *oidc
+      CLASSIFIER_WEIGHTS: /app/data/models/cheng-t1ce-cnn.pt
+    volumes: [./data/models:/app/data/models:ro]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8102/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    depends_on:
+      keycloak: {condition: service_healthy}
   patient-db:
     profiles: [phase4]
     image: postgres:16-alpine
@@ -165,6 +183,7 @@ services:
       DB_USER: analysis
       DB_PASSWORD: ${DB_PASSWORD:-}
       WORKER_CLIENT_SECRET: ${WORKER_CLIENT_SECRET:-}
+      CLASSIFICATION_URL: ${CLASSIFICATION_URL:-}
       WORKER_STALE_SECONDS: ${WORKER_STALE_SECONDS:-600}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
     depends_on:

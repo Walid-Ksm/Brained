@@ -133,6 +133,7 @@ def end_to_end(gateway, actors):
     assert any(row["resource_id"] == analysis["id"] and row["action"] == "ANALYSIS_COMPLETED"
                and row["correlation_id"] == cid for row in audit)
     print(f"End-to-end verified, audit correlation {cid}.", flush=True)
+    return reviewed.json()
 
 
 def main():

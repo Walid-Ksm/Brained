@@ -140,3 +140,20 @@ npm.cmd --prefix frontend run build:doctor
 npm.cmd --prefix frontend run build:patient
 npm.cmd --prefix frontend test
 ```
+
+## Train and run the Cheng classifier on CPU
+
+Use Python 3.11 in an activated virtual environment. The download verifies the publisher checksums and the holdout assigns each patient to exactly one partition.
+
+```powershell
+python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r ai/classification-service/requirements.txt h5py matplotlib
+python ai/classification-service/download.py
+python ai/classification-service/train.py
+$env:CLASSIFICATION_URL='http://classification:8102'
+mvn.cmd -f services/pom.xml -pl analysis-service -am package
+docker compose --profile phase4 --profile phase6 build analysis classification
+docker compose --profile phase4 --profile phase6 up --wait --no-build gateway classification
+```
+
+New analyses use the independent T1CE classifier when `CLASSIFICATION_URL` is set. Its score is the raw output for the chosen class, and a classifier failure leaves successful segmentation results available.

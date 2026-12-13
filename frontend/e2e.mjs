@@ -10,6 +10,7 @@ import { chromium } from "playwright"
 const next = createRequire(import.meta.url).resolve("next/dist/bin/next")
 const doctorUrl = "http://127.0.0.1:3100"
 const patientUrl = "http://127.0.0.1:3200"
+const evidence = resolve(process.env.PORTAL_EVIDENCE_DIR ?? "../data/phase-5")
 const password = process.env.DEMO_PASSWORD ??
   (await readFile("../.env", "utf8")).match(/^DEMO_PASSWORD=(.+)$/m)?.[1]?.trim()
 assert.ok(password, "Set DEMO_PASSWORD or configure the root .env")
@@ -97,8 +98,8 @@ try {
   await doctor.getByRole("button", { name: "Importer les séquences" }).click()
   assert.equal((await upload).status(), 201)
   await doctor.getByRole("button", { name: "Lancer l’analyse" }).waitFor()
-  await mkdir("../docs/evidence/phase-5", { recursive: true })
-  await doctor.screenshot({ path: "../docs/evidence/phase-5/doctor-upload.png", fullPage: true })
+  await mkdir(evidence, { recursive: true })
+  await doctor.screenshot({ path: resolve(evidence, "doctor-upload.png"), fullPage: true })
 
   const patient = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   await login(patient, patientUrl, "patient-a")
@@ -110,7 +111,7 @@ try {
   await patient.getByText("Aucun rapport publié.").waitFor()
   await patient.getByRole("button", { name: "Évolution" }).click()
   await patient.locator(".recharts-line").first().waitFor()
-  await patient.screenshot({ path: "../docs/evidence/phase-5/patient-evolution.png", fullPage: true })
+  await patient.screenshot({ path: resolve(evidence, "patient-evolution.png"), fullPage: true })
   console.log("Doctor viewer and upload, patient isolation, reports screen and evolution passed.")
 } finally {
   await browser?.close()

@@ -43,6 +43,9 @@ const states: Record<string, string> = {
 const regions: Record<string, string> = {
   whole_tumor: "Tumeur entière", tumor_core: "Cœur tumoral", enhancing_tumor: "Tumeur rehaussée",
 }
+const tumorTypes: Record<string, string> = {
+  meningioma: "Méningiome", glioma: "Gliome", pituitary_tumor: "Tumeur hypophysaire",
+}
 const provenance: Record<string, string> = {
   segmentation_model: "Modèle de segmentation", segmentation_version: "Version de segmentation",
   weights_sha256: "Empreinte SHA-256", preprocessing_version: "Version du prétraitement",
@@ -352,8 +355,9 @@ function ResultPanel({ result }: { result: Result }) {
         <TableCell>{entry.distance_mm === null ? "Indisponible" : format.format(entry.distance_mm)}</TableCell>
       </TableRow>)}</TableBody>
     </Table>
-    <p>Classification · {result.classification.status === "AVAILABLE" ?
-      `${result.classification.tumor_type} · Score du modèle ${result.classification.score}` : "Indisponible"}</p>
+    <p>Classification · {result.classification.status === "AVAILABLE" && typeof result.classification.score === "number" ?
+      `${tumorTypes[result.classification.tumor_type ?? ""] ?? "Type inconnu"} · Score du modèle ${format.format(result.classification.score)}` :
+      "Indisponible"}</p>
     <details><summary>Provenance des modèles</summary>
       <dl className="mt-2 grid gap-2">
         {Object.entries(result.model_info).filter(([key, value]) => provenance[key] && value)
