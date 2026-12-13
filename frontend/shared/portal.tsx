@@ -277,9 +277,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
     })
   }
 
-  function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const fields = new FormData(event.currentTarget)
+  function upload(fields: FormData) {
     fields.set("patient_ref", patientId ?? "")
     void action(async () => {
       const created = await api<Exam>("exams", { method: "POST", body: fields })
@@ -341,20 +339,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
           </CardContent>
         </Card>
       </div>}
-      {doctor && patient && section === "Import" && <Card>
-          <CardHeader><CardTitle>Importer un examen</CardTitle></CardHeader>
-          <CardContent><form onSubmit={upload} className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="exam-date">Date de l’examen</Label>
-              <Input id="exam-date" name="exam_date" type="date" required />
-            </div>
-            {sequences.map((sequence) => <div className="grid gap-2" key={sequence}>
-              <Label htmlFor={sequence}>{sequence}</Label>
-              <Input id={sequence} name={sequence} type="file" accept=".nii,.nii.gz" required />
-            </div>)}
-            <Button className="self-end" disabled={busy}>Importer les séquences</Button>
-          </form></CardContent>
-      </Card>}
+      {doctor && patient && section === "Import" && <UploadPanel key={patient.id} patient={patient}
+        busy={busy} onUpload={upload} back={() => go("Examens")} />}
       {doctor && exam && section === "Visualiseur" && <>
         <PageHeading title="Visualiseur IRM" description={`Examen du ${exam.exam_date} · Séquence FLAIR`} actions={
           <div className="flex gap-2">
@@ -541,6 +527,83 @@ function DoctorDossier({ patient, exams, loading, open, navigate, showError }: {
               </TableRow>
             })}</TableBody>
           </Table>}
+    </Card>
+  </>
+}
+
+function UploadPanel({ patient, busy, onUpload, back }: {
+  patient: Patient; busy: boolean; onUpload: (fields: FormData) => void; back: () => void
+}) {
+  const [files, setFiles] = useState<Record<string, File>>({})
+  const [problem, setProblem] = useState("")
+  const selectFile = (sequence: string, file?: File) => {
+    if (!file) return
+    if (!/\.nii(\.gz)?$/i.test(file.name)) {
+      setProblem(`${sequence} · Sélectionnez un fichier .nii ou .nii.gz.`)
+      return
+    }
+    setFiles((previous) => ({ ...previous, [sequence]: file }))
+    setProblem("")
+  }
+  return <>
+    <PageHeading title="Importation d’un examen IRM" description={`Dossier ${patient.id}`}
+      actions={<Button variant="outline" onClick={back}><Icon name="arrow_back" />Retour au dossier</Button>} />
+    <Card>
+      <CardContent>
+        <form className="space-y-5" onSubmit={(event) => {
+          event.preventDefault()
+          if (!sequences.every((sequence) => files[sequence])) {
+            setProblem("Sélectionnez les quatre séquences avant de poursuivre.")
+            return
+          }
+          const fields = new FormData(event.currentTarget)
+          for (const sequence of sequences) fields.set(sequence, files[sequence])
+          onUpload(fields)
+        }}>
+          <div className="grid justify-items-center gap-2 rounded-xl border border-dashed border-primary/40 bg-secondary p-6 text-center">
+            <span className="grid size-12 place-items-center rounded-xl bg-card text-primary">
+              <Icon name="cloud_upload" className="[--icon-size:28px]" /></span>
+            <h2 className="text-lg font-semibold">Déposez les quatre volumes NIfTI</h2>
+            <p className="text-sm text-muted-foreground">Ajoutez un fichier .nii ou .nii.gz dans l’emplacement de chaque séquence.</p>
+          </div>
+          <div className="flex items-center justify-between border-b pb-3">
+            <h2 className="font-semibold">Séquences d’imagerie</h2>
+            <Badge variant="secondary" className="font-mono">{Object.keys(files).length} / 4 sélectionnées</Badge>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {sequences.map((sequence) => <div key={sequence}
+              className="flex items-center justify-between gap-3 rounded-lg border p-3 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+              onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+                event.preventDefault()
+                if (!busy) selectFile(sequence, event.dataTransfer.files[0])
+              }}>
+              <div className="flex min-w-0 items-center gap-3">
+                <Icon name={files[sequence] ? "check_circle" : "layers"} className={files[sequence] ? "text-success" : "text-primary"} />
+                <div className="min-w-0">
+                  <h3 className="font-semibold">{sequence}</h3>
+                  <p className="truncate text-xs text-muted-foreground" title={files[sequence]?.name}>
+                    {files[sequence]?.name ?? "Aucun fichier sélectionné"}
+                  </p>
+                </div>
+              </div>
+              <input id={sequence} aria-label={sequence} type="file" accept=".nii,.nii.gz" className="sr-only"
+                disabled={busy} onChange={(event) => selectFile(sequence, event.currentTarget.files?.[0])} />
+              <Label htmlFor={sequence} className="shrink-0 cursor-pointer rounded-md border bg-background px-3 py-2 text-xs text-primary">
+                {files[sequence] ? "Remplacer" : "Choisir"}
+              </Label>
+            </div>)}
+          </div>
+          {problem && <Alert role="alert" variant="destructive"><AlertDescription>{problem}</AlertDescription></Alert>}
+          <div className="flex items-end justify-between gap-4 border-t pt-4">
+            <div className="grid gap-2">
+              <Label htmlFor="exam-date">Date de l’examen</Label>
+              <Input id="exam-date" name="exam_date" type="date" required disabled={busy} />
+            </div>
+            <Button disabled={busy}><Icon name={busy ? "progress_activity" : "upload_file"} />
+              {busy ? "Téléversement en cours…" : "Importer les séquences"}</Button>
+          </div>
+        </form>
+      </CardContent>
     </Card>
   </>
 }
