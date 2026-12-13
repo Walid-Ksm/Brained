@@ -41,3 +41,5 @@ The bundle input order reads MSD fourth-axis indices **2, 1, 3, 0** for `T1CE, T
 | `whole_tumor` (WT) | 1, 2, 3 |
 | `tumor_core` (TC) | 2, 3 |
 | `enhancing_tumor` (ET) | 3 |
+
+Preprocessing version `msd-monai-nonzero-v1` applies float32, channel-wise normalization to nonzero voxels on the supplied 1 mm grid. Sliding-window inference defaults to a 96 × 96 × 96 ROI, window batch size 1, and overlap 0.5. The mask is written on the original grid. CUDA windows use mixed precision with CPU aggregation. The configured ROI and device, effective device, and checkpoint checksum are recorded for each run.

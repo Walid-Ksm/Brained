@@ -1,0 +1,4 @@
+-r requirements-phase1.txt
+monai==1.5.1
+torch>=2.4,<3
+psutil>=5.9,<8
