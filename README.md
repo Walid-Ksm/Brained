@@ -1,0 +1,66 @@
+# Brain Tumor Analysis Platform
+
+**Work in progress.** EMSI student research prototype for brain MRI analysis. Educational use only. No clinical use. Use generated fixtures or approved public, anonymized data.
+
+## Phase 0 mock API
+
+The FastAPI mock exposes the provisional `/api/v1` contract and marks every domain response and error with `"mock": true`. A worker simulates asynchronous processing and returns fixed, illustrative measurements. Exams, jobs, and reviews live in memory and reset on restart. Authentication, persistent jobs, full NIfTI geometry validation, and inference belong to later phases. Upload checks cover the extension and single-file NIfTI header signature. The mock stores sequence metadata and checksums and discards uploaded image bytes after the request.
+
+### Run locally in PowerShell
+
+Run from the project directory with Python 3.11.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r services/mock-api/requirements.txt -r requirements-test.txt
+.\.venv\Scripts\python.exe -m uvicorn mock_api.main:app --app-dir services/mock-api --host 127.0.0.1 --port 8000
+```
+
+Or run the mock in Docker.
+
+```powershell
+docker compose up --build --wait
+```
+
+Open the [interactive API docs](http://127.0.0.1:8000/api/v1/docs) or check [health](http://127.0.0.1:8000/api/v1/health).
+
+### Try the workflow
+
+1. Submit `POST /api/v1/exams` with multipart file fields `T1`, `T1CE`, `T2`, and `FLAIR`, plus text fields `patient_ref` and `exam_date` (YYYY-MM-DD). Each file can be `.nii` or `.nii.gz`.
+2. Submit `POST /api/v1/analyses` with `{"exam_id": "<returned exam id>"}`. Poll `GET /api/v1/analyses/{id}` with the returned analysis ID.
+3. Once processing is `COMPLETED`, submit `POST /api/v1/analyses/{id}/review` with `{"decision": "APPROVED"}` or `{"decision": "REJECTED"}`. An optional `comment` can accompany the decision.
+4. Read `GET /api/v1/patients/{id}/evolution` using the same `patient_ref`. The series shows the latest completed result per exam and flags mixed segmentation model versions.
+
+To exercise retry locally, start the server with `$env:MOCK_API_PROFILE = 'dev'` and send `X-Mock-Fail: true` when creating the analysis. After the job reports `FAILED`, `POST /api/v1/analyses/{id}/retry` requeues that analysis. The header has an effect only in the `dev` and `test` profiles.
+
+### Run tests and export OpenAPI
+
+Keep the server running and use a second PowerShell terminal in the project directory.
+
+```powershell
+$env:API_BASE_URL = 'http://127.0.0.1:8000/api/v1'
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe services/mock-api/export_openapi.py
+```
+
+The HTTP contract suite generates its own synthetic NIfTI uploads. To run it against another implementation, set `API_BASE_URL` to that deployment's `/api/v1` URL and run `python -m pytest tests/contract` in the virtual environment. If the deployment requires authorization or a pre-existing patient, set `API_BEARER_TOKEN` to a test doctor's token and `API_PATIENT_REF` to an authorized test patient. Set `API_POLL_TIMEOUT` in seconds for a slower worker (default 30).
+
+See the [exported OpenAPI](docs/api/mock-api.openapi.json), [dataset provenance](docs/DATASETS.md), and [Phase 0 verification](docs/evidence/phase-0.md).
+
+## Phase 1 geometry and measurements
+
+From the project directory, install the Phase 1 and test dependencies into the Python 3.11 virtual environment.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r ai/requirements-phase1.txt -r requirements-test.txt
+.\.venv\Scripts\python.exe -m pytest tests/ai
+```
+
+Use the official [Task01 archive](https://msd-for-monai.s3-us-west-2.amazonaws.com/Task01_BrainTumour.tar) and keep it under `data/` if you download it. Extract the following three members if they are missing locally.
+
+```powershell
+tar -xf data/Task01_BrainTumour.tar -C data Task01_BrainTumour/dataset.json Task01_BrainTumour/imagesTr/BRATS_457.nii.gz Task01_BrainTumour/labelsTr/BRATS_457.nii.gz
+.\.venv\Scripts\python.exe -m ai.inspect_task01 --case BRATS_457
+```
+
+The inspector validates the volume and mask grids, prints the shape, voxel spacing, affine, and units, and writes geometry JSON, volume and distance CSVs, and axial overlays to `data/phase-1/`. The `brain_surface` distance assumes skull-stripped, co-registered input. Supply one to three training case IDs after `--case`. See the [Phase 1 evidence](docs/evidence/phase-1.md).

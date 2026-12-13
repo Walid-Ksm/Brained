@@ -1,0 +1,985 @@
+{
+  "components": {
+    "schemas": {
+      "Analysis": {
+        "properties": {
+          "attempt_count": {
+            "default": 1,
+            "title": "Attempt Count",
+            "type": "integer"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "exam_ref": {
+            "title": "Exam Ref",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mock": {
+            "const": true,
+            "default": true,
+            "title": "Mock",
+            "type": "boolean"
+          },
+          "preprocessing_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preprocessing Version"
+          },
+          "processing_status": {
+            "$ref": "#/components/schemas/ProcessingStatus",
+            "default": "QUEUED"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Result"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewDecision"
+              },
+              {
+                "const": "PENDING",
+                "type": "string"
+              }
+            ],
+            "default": "PENDING",
+            "title": "Review Status"
+          },
+          "segmentation_model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segmentation Model Version"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "required": [
+          "id",
+          "exam_ref",
+          "created_at"
+        ],
+        "title": "Analysis",
+        "type": "object"
+      },
+      "Body_create_exam_api_v1_exams_post": {
+        "properties": {
+          "FLAIR": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Flair",
+            "type": "string"
+          },
+          "T1": {
+            "contentMediaType": "application/octet-stream",
+            "title": "T1",
+            "type": "string"
+          },
+          "T1CE": {
+            "contentMediaType": "application/octet-stream",
+            "title": "T1Ce",
+            "type": "string"
+          },
+          "T2": {
+            "contentMediaType": "application/octet-stream",
+            "title": "T2",
+            "type": "string"
+          },
+          "exam_date": {
+            "format": "date",
+            "title": "Exam Date",
+            "type": "string"
+          },
+          "patient_ref": {
+            "minLength": 1,
+            "title": "Patient Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_ref",
+          "exam_date",
+          "T1",
+          "T1CE",
+          "T2",
+          "FLAIR"
+        ],
+        "title": "Body_create_exam_api_v1_exams_post",
+        "type": "object"
+      },
+      "Classification": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Raw model score.",
+            "title": "Score"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClassificationStatus"
+          },
+          "tumor_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tumor Type"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Classification",
+        "type": "object"
+      },
+      "ClassificationStatus": {
+        "enum": [
+          "AVAILABLE",
+          "FAILED",
+          "NOT_RUN"
+        ],
+        "title": "ClassificationStatus",
+        "type": "string"
+      },
+      "CreateAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "exam_id": {
+            "minLength": 1,
+            "title": "Exam Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exam_id"
+        ],
+        "title": "CreateAnalysis",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "mock": {
+            "const": true,
+            "default": true,
+            "title": "Mock",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "error",
+          "message"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "Evolution": {
+        "properties": {
+          "measurements": {
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            },
+            "title": "Measurements",
+            "type": "array"
+          },
+          "mixed_model_versions": {
+            "title": "Mixed Model Versions",
+            "type": "boolean"
+          },
+          "mock": {
+            "const": true,
+            "default": true,
+            "title": "Mock",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "measurements",
+          "mixed_model_versions"
+        ],
+        "title": "Evolution",
+        "type": "object"
+      },
+      "Exam": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "exam_date": {
+            "format": "date",
+            "title": "Exam Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mock": {
+            "const": true,
+            "default": true,
+            "title": "Mock",
+            "type": "boolean"
+          },
+          "patient_ref": {
+            "title": "Patient Ref",
+            "type": "string"
+          },
+          "sequences": {
+            "items": {
+              "$ref": "#/components/schemas/Sequence"
+            },
+            "title": "Sequences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "patient_ref",
+          "exam_date",
+          "created_at",
+          "sequences"
+        ],
+        "title": "Exam",
+        "type": "object"
+      },
+      "Health": {
+        "properties": {
+          "mock": {
+            "const": true,
+            "default": true,
+            "title": "Mock",
+            "type": "boolean"
+          },
+          "status": {
+            "const": "ok",
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "Health",
+        "type": "object"
+      },
+      "Measurement": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "segmentation_model_version": {
+            "title": "Segmentation Model Version",
+            "type": "string"
+          },
+          "volume_cm3": {
+            "title": "Volume Cm3",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "volume_cm3",
+          "segmentation_model_version"
+        ],
+        "title": "Measurement",
+        "type": "object"
+      },
+      "ModelInfo": {
+        "properties": {
+          "classification_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Model"
+          },
+          "classification_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Version"
+          },
+          "preprocessing_version": {
+            "title": "Preprocessing Version",
+            "type": "string"
+          },
+          "segmentation_model": {
+            "title": "Segmentation Model",
+            "type": "string"
+          },
+          "segmentation_version": {
+            "title": "Segmentation Version",
+            "type": "string"
+          },
+          "weights_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights Sha256"
+          }
+        },
+        "required": [
+          "segmentation_model",
+          "segmentation_version",
+          "weights_sha256",
+          "preprocessing_version",
+          "classification_model",
+          "classification_version"
+        ],
+        "title": "ModelInfo",
+        "type": "object"
+      },
+      "ProcessingStatus": {
+        "enum": [
+          "QUEUED",
+          "PROCESSING",
+          "COMPLETED",
+          "FAILED"
+        ],
+        "title": "ProcessingStatus",
+        "type": "string"
+      },
+      "Result": {
+        "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/Classification"
+          },
+          "distances_mm": {
+            "items": {
+              "$ref": "#/components/schemas/StructureDistance"
+            },
+            "title": "Distances Mm",
+            "type": "array"
+          },
+          "max_diameter_mm": {
+            "title": "Max Diameter Mm",
+            "type": "number"
+          },
+          "model_info": {
+            "$ref": "#/components/schemas/ModelInfo"
+          },
+          "region_volumes_cm3": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Region Volumes Cm3",
+            "type": "object"
+          },
+          "volume_cm3": {
+            "title": "Volume Cm3",
+            "type": "number"
+          }
+        },
+        "required": [
+          "volume_cm3",
+          "max_diameter_mm",
+          "region_volumes_cm3",
+          "distances_mm",
+          "classification",
+          "model_info"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "ReviewDecision": {
+        "enum": [
+          "APPROVED",
+          "REJECTED"
+        ],
+        "title": "ReviewDecision",
+        "type": "string"
+      },
+      "Sequence": {
+        "properties": {
+          "exam_id": {
+            "title": "Exam Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "sequence_type": {
+            "$ref": "#/components/schemas/SequenceType"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "exam_id",
+          "sequence_type",
+          "sha256"
+        ],
+        "title": "Sequence",
+        "type": "object"
+      },
+      "SequenceType": {
+        "enum": [
+          "T1",
+          "T1CE",
+          "T2",
+          "FLAIR"
+        ],
+        "title": "SequenceType",
+        "type": "string"
+      },
+      "StructureDistance": {
+        "properties": {
+          "distance_mm": {
+            "title": "Distance Mm",
+            "type": "number"
+          },
+          "structure": {
+            "title": "Structure",
+            "type": "string"
+          }
+        },
+        "required": [
+          "structure",
+          "distance_mm"
+        ],
+        "title": "StructureDistance",
+        "type": "object"
+      },
+      "SubmitReview": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/ReviewDecision"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "SubmitReview",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Phase 0 prototype contract. All domain responses are marked mock: true.",
+    "title": "Brain Tumor Platform Mock API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/analyses": {
+      "post": {
+        "operationId": "create_analysis_api_v1_analyses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAnalysis"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Create Analysis"
+      }
+    },
+    "/api/v1/analyses/{id}": {
+      "get": {
+        "operationId": "get_analysis_api_v1_analyses__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Get Analysis"
+      }
+    },
+    "/api/v1/analyses/{id}/retry": {
+      "post": {
+        "operationId": "retry_analysis_api_v1_analyses__id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Retry Analysis"
+      }
+    },
+    "/api/v1/analyses/{id}/review": {
+      "post": {
+        "operationId": "review_analysis_api_v1_analyses__id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Review Analysis"
+      }
+    },
+    "/api/v1/exams": {
+      "post": {
+        "operationId": "create_exam_api_v1_exams_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_exam_api_v1_exams_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exam"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Create Exam"
+      }
+    },
+    "/api/v1/exams/{id}": {
+      "get": {
+        "operationId": "get_exam_api_v1_exams__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exam"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Get Exam"
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/v1/patients/{id}/evolution": {
+      "get": {
+        "operationId": "get_evolution_api_v1_patients__id__evolution_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evolution"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Get Evolution"
+      }
+    }
+  }
+}
