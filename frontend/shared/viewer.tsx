@@ -19,7 +19,7 @@ export function Viewer({ exam, analysis }: { exam: string; analysis: string }) {
     let active = true
     let instance: Niivue | undefined
     async function open() {
-      const { Niivue, SLICE_TYPE, MULTIPLANAR_TYPE, SHOW_RENDER, cmapper } = await import("@niivue/niivue")
+      const { Niivue, SLICE_TYPE, MULTIPLANAR_TYPE, SHOW_RENDER } = await import("@niivue/niivue")
       if (!active || !canvas.current) return
       instance = new Niivue({ isNearestInterpolation: true, multiplanarShowRender: SHOW_RENDER.NEVER,
         multiplanarLayout: MULTIPLANAR_TYPE.ROW, backColor: [0.043, 0.059, 0.098, 1],
@@ -28,13 +28,14 @@ export function Viewer({ exam, analysis }: { exam: string; analysis: string }) {
       if (!active) return
       await instance.loadVolumes([
         { url: `/api/platform/exams/${exam}/flair.nii.gz`, colormap: "gray" },
-        { url: `/api/platform/analyses/${analysis}/mask.nii.gz`, opacity: 0.65,
-          colormapLabel: cmapper.makeLabelLut({
-            I: [0, 1, 2, 3], R: [0, 20, 148, 225], G: [0, 163, 210, 29],
-            B: [0, 163, 189, 72], A: [0, 255, 255, 255],
-          }) },
+        { url: `/api/platform/analyses/${analysis}/mask.nii.gz`, opacity: 0.65 },
       ])
       if (!active) return
+      instance.volumes[1].setColormapLabel({
+        I: [0, 1, 2, 3], R: [0, 20, 148, 225], G: [0, 163, 210, 29],
+        B: [0, 163, 189, 72], A: [0, 255, 255, 255],
+      })
+      instance.updateGLVolume()
       instance.setSliceType(SLICE_TYPE.MULTIPLANAR)
       view.current = instance
       setReady(true)
