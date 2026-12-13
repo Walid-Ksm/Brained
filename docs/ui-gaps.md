@@ -7,3 +7,4 @@
 - D5 — The evolution endpoint supplies dates, volumes and versions. RANO assessments, per-point review and synchronized image comparisons are unavailable.
 - D6 — Editable narrative, physician signatures and PDF export are unavailable. The page shows the deterministic snapshot and approval-gated publication.
 - P1 — Patient names, clinician identity and clinical conclusions are unavailable. The home displays actual exam and report summaries.
+- P2 — Scanner details, facility and clinical exam titles are unavailable. Cards show the exam date and a report indicator when publication is present.

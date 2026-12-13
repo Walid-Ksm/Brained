@@ -352,16 +352,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         loading={loadingExams} open={selectExam} navigate={go} showError={showError} />}
       {!doctor && section === "Accueil" && <PatientHome exams={exams} reports={patientReports}
         series={evolution} loading={loadingExams} navigate={go} />}
-      {!doctor && patient && section === "Examens" && <div className="grid gap-5">
-        <Card>
-          <CardHeader><CardTitle>Examens de {patient.id}</CardTitle></CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {loadingExams && <p role="status">Chargement des examens…</p>}
-            {!loadingExams && exams.length === 0 && <p>Aucun examen.</p>}
-            {exams.map((record) => <Badge key={record.id} variant="secondary">{record.exam_date}</Badge>)}
-          </CardContent>
-        </Card>
-      </div>}
+      {!doctor && patient && section === "Examens" && <PatientExamList exams={exams} loading={loadingExams}
+        reports={patientReports} openReports={() => go("Rapports")} />}
       {doctor && patient && section === "Import" && <UploadPanel key={patient.id} patient={patient}
         busy={busy} onUpload={upload} back={() => go("Examens")} />}
       {doctor && exam && section === "Visualiseur" && <>
@@ -469,6 +461,40 @@ function PatientHome({ exams, reports, series, loading, navigate }: {
             onClick={() => navigate("Rapports")}>Lire le compte-rendu<Icon name="arrow_forward" /></Button></> :
           <ScreenState loading={reports === null}>{reports === null ? "Chargement des rapports…" : "Aucun rapport publié."}</ScreenState>}</CardContent>
       </Card>
+    </div>
+  </>
+}
+
+function PatientExamList({ exams, reports, loading, openReports }: {
+  exams: Exam[]; reports: Report[] | null; loading: boolean; openReports: () => void
+}) {
+  return <>
+    <PageHeading title="Historique de vos examens" description="Vos examens d’IRM cérébrale" />
+    {loading && <ScreenState loading>Chargement des examens…</ScreenState>}
+    {!loading && exams.length === 0 && <ScreenState icon="radiology">Aucun examen disponible.</ScreenState>}
+    <div className="space-y-3">
+      {exams.map((record, index) => {
+        const report = reports?.find((entry) => entry.deterministic_content.exam_ref === record.id)
+        return <Card key={record.id} className="py-4">
+          <CardContent className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><Icon name="radiology" /></span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold">IRM du {displayDate(record.exam_date)}</h2>
+                  {index === 0 && <Badge variant="secondary">Dernier examen</Badge>}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">NIfTI · Lieu de l’examen non renseigné</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              {report ? <><StatusBadge value="PUBLISHED">Compte-rendu publié</StatusBadge>
+                <Button variant="outline" onClick={openReports}>Voir le compte-rendu<Icon name="arrow_forward" /></Button></> :
+                <span className="text-xs text-muted-foreground">{reports === null ? "Chargement des rapports…" : "Aucun compte-rendu publié"}</span>}
+            </div>
+          </CardContent>
+        </Card>
+      })}
     </div>
   </>
 }
