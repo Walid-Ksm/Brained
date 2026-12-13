@@ -1,0 +1,272 @@
+{
+  "components": {
+    "schemas": {
+      "Exam": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "examDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "patientRef": {
+            "type": "string"
+          },
+          "sequences": {
+            "items": {
+              "$ref": "#/components/schemas/Sequence"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "MultiValueMapStringMultipartFile": {
+        "additionalProperties": {
+          "items": {
+            "format": "binary",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "properties": {
+          "all": {
+            "additionalProperties": {
+              "format": "binary",
+              "type": "string"
+            },
+            "type": "object",
+            "writeOnly": true
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "Sequence": {
+        "properties": {
+          "affine": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "dimensions": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "examId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "sequenceType": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "storageKey": {
+            "type": "string"
+          },
+          "voxelSpacing": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "StreamingResponseBody": {}
+    }
+  },
+  "info": {
+    "title": "OpenAPI definition",
+    "version": "v0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/exams": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "patient_ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Exam"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "exams"
+        ]
+      },
+      "post": {
+        "operationId": "upload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "patient_ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exam_date",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "files",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MultiValueMapStringMultipartFile"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exam"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/{id}": {
+      "get": {
+        "operationId": "one",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exam"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/{id}/flair.nii.gz": {
+      "get": {
+        "operationId": "flair",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "Generated server url",
+      "url": "http://imaging:8080"
+    }
+  ]
+}

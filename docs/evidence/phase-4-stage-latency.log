@@ -1,0 +1,1 @@
+analysis-1  | 2026-12-13T18:03:31.313Z  INFO 1 --- [analysis-service] [pool-2-thread-1] org.brained.AnalysisWorker               : stage=segmentation outcome=COMPLETED analysis=04f7ef02-c1cf-4cdb-a5ab-d7b16b92a2f7 correlation=63e71b15-3095-405b-84d5-9f3ae688e065 latency_ms=47601

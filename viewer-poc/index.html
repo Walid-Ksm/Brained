@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Brained MRI viewer comparison</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>MRI viewer comparison</h1>
+          <p>BRATS_457 · FLAIR and expert mask · MSD Task01</p>
+        </div>
+        <label>Viewer <select id="viewer"><option value="niivue">NiiVue</option><option value="cornerstone">Cornerstone3D</option></select></label>
+      </header>
+      <section class="workspace" aria-label="MRI slice viewer">
+        <div class="toolbar">
+          <div role="group" aria-label="Plane">
+            <button data-plane="axial" aria-pressed="true">Axial</button>
+            <button data-plane="coronal" aria-pressed="false">Coronal</button>
+            <button data-plane="sagittal" aria-pressed="false">Sagittal</button>
+          </div>
+          <label><input id="overlay" type="checkbox" checked> Expert mask</label>
+        </div>
+        <div id="viewport"></div>
+        <div class="footer">
+          <div role="group" aria-label="Slice navigation">
+            <button id="previous" aria-label="Previous slice">−</button>
+            <button id="next" aria-label="Next slice">+</button>
+          </div>
+          <output id="status" role="status">Loading MRI…</output>
+        </div>
+      </section>
+      <p class="notice">Public research data · CC BY-SA 4.0 · Educational use only</p>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

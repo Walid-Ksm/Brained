@@ -1,0 +1,1 @@
+Stale PostgreSQL job recovered as FAILED / WORKER_RESTART on analysis-service restart. Authorized retry returned QUEUED with attempt_count=2. Audit retained the supplied correlation ID.

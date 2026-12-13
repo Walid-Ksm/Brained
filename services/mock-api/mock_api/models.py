@@ -31,6 +31,10 @@ class Sequence(BaseModel):
     exam_id: str
     sequence_type: SequenceType
     sha256: str
+    storage_key: str
+    dimensions: tuple[int, int, int]
+    voxel_spacing: tuple[float, float, float]
+    affine: list[list[float]]
 
 
 class Exam(MockResponse):
@@ -67,7 +71,8 @@ class Classification(BaseModel):
 
 class StructureDistance(BaseModel):
     structure: str
-    distance_mm: float
+    region: Literal["whole_tumor", "tumor_core", "enhancing_tumor"]
+    distance_mm: float | None
 
 
 class ModelInfo(BaseModel):

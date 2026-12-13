@@ -1,0 +1,13 @@
+.git/
+.venv/
+data/
+**/__pycache__/
+**/.env*
+**/*.nii*
+**/*.pt
+**/*.pth
+**/node_modules/
+**/dist/
+**/*.jar.original
+**/target/classes/
+**/target/test-classes/

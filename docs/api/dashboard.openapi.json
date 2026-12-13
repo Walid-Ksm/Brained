@@ -1,0 +1,150 @@
+{
+  "components": {
+    "schemas": {
+      "Measurement": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "segmentationModelVersion": {
+            "type": "string"
+          },
+          "volumeCm3": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "Series": {
+        "properties": {
+          "measurements": {
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            },
+            "type": "array"
+          },
+          "mixedModelVersions": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "Write": {
+        "properties": {
+          "analysisId": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "examRef": {
+            "type": "string"
+          },
+          "patientRef": {
+            "type": "string"
+          },
+          "segmentationModelVersion": {
+            "type": "string"
+          },
+          "volumeCm3": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "OpenAPI definition",
+    "version": "v0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/patients/{id}/evolution": {
+      "get": {
+        "operationId": "evolution",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "evolution"
+        ]
+      }
+    },
+    "/internal/measurements": {
+      "post": {
+        "operationId": "record",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "evolution"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "Generated server url",
+      "url": "http://dashboard:8080"
+    }
+  ]
+}

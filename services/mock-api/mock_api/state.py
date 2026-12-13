@@ -14,6 +14,7 @@ from .models import (
     Result,
     Review,
     SubmitReview,
+    StructureDistance,
 )
 
 ACTIVE_STATUSES = {ProcessingStatus.QUEUED, ProcessingStatus.PROCESSING}
@@ -34,7 +35,7 @@ class MockState:
         self.exams: dict[str, Exam] = {}
         self.analyses: dict[str, Analysis] = {}
         self.reviews: dict[str, Review] = {}
-        self.jobs: asyncio.Queue[tuple[str, bool]] = asyncio.Queue()
+        self.jobs: asyncio.Queue[tuple[str, str | None, str]] = asyncio.Queue()
 
     def exam(self, exam_id: str) -> Exam:
         exam = self.exams.get(exam_id)
@@ -53,12 +54,13 @@ class MockState:
             if analysis.exam_ref == exam_id and analysis.processing_status in ACTIVE_STATUSES:
                 raise ApiError(409, "ANALYSIS_ACTIVE", "An analysis is already active for this exam.")
 
-    def create_analysis(self, exam_id: str, fail: bool) -> Analysis:
+    def create_analysis(self, exam_id: str, fail: bool, *, restart: bool = False, version: str = "mock-1") -> Analysis:
         self.exam(exam_id)
         self.require_no_active_job(exam_id)
         analysis = Analysis(id=str(uuid4()), exam_ref=exam_id, created_at=datetime.now(UTC))
         self.analyses[analysis.id] = analysis
-        self.jobs.put_nowait((analysis.id, fail))
+        failure = "WORKER_RESTART" if restart else "MOCK_FAILURE" if fail else None
+        self.jobs.put_nowait((analysis.id, failure, version))
         return analysis
 
     def retry(self, analysis_id: str) -> Analysis:
@@ -71,7 +73,7 @@ class MockState:
         analysis.completed_at = None
         analysis.error_code = None
         analysis.attempt_count += 1
-        self.jobs.put_nowait((analysis.id, False))
+        self.jobs.put_nowait((analysis.id, None, "mock-1"))
         return analysis
 
     def review(self, analysis_id: str, body: SubmitReview) -> Analysis:
@@ -116,7 +118,7 @@ class MockState:
 
     async def run_worker(self) -> None:
         while True:
-            analysis_id, fail = await self.jobs.get()
+            analysis_id, failure, version = await self.jobs.get()
             try:
                 analysis = self.analyses[analysis_id]
                 await asyncio.sleep(0.25)
@@ -124,11 +126,11 @@ class MockState:
                 analysis.processing_status = ProcessingStatus.PROCESSING
                 await asyncio.sleep(0.5)
                 analysis.completed_at = datetime.now(UTC)
-                if fail:
-                    analysis.error_code = "MOCK_FAILURE"
+                if failure:
+                    analysis.error_code = failure
                     analysis.processing_status = ProcessingStatus.FAILED
                 else:
-                    result = sample_result()
+                    result = sample_result(version)
                     analysis.result = result
                     analysis.segmentation_model_version = result.model_info.segmentation_version
                     analysis.preprocessing_version = result.model_info.preprocessing_version
@@ -137,17 +139,21 @@ class MockState:
                 self.jobs.task_done()
 
 
-def sample_result() -> Result:
+def sample_result(version: str = "mock-1") -> Result:
     """Return illustrative values for a simulated analysis."""
     return Result(
         volume_cm3=12.5,
         max_diameter_mm=29.0,
         region_volumes_cm3={"mock_tumor": 12.5},
-        distances_mm=[],
+        distances_mm=[
+            StructureDistance(structure="brain_surface", region="whole_tumor", distance_mm=2.5),
+            StructureDistance(structure="brain_surface", region="tumor_core", distance_mm=6.0),
+            StructureDistance(structure="brain_surface", region="enhancing_tumor", distance_mm=None),
+        ],
         classification=Classification(status=ClassificationStatus.NOT_RUN),
         model_info=ModelInfo(
             segmentation_model="mock-segmentation",
-            segmentation_version="mock-1",
+            segmentation_version=version,
             weights_sha256=None,
             preprocessing_version="mock-1",
             classification_model=None,

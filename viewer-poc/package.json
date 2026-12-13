@@ -1,0 +1,20 @@
+{
+  "name": "brained-viewer-poc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "test": "node verify.mjs"
+  },
+  "dependencies": {
+    "@cornerstonejs/core": "5.29.5",
+    "@cornerstonejs/nifti-volume-loader": "5.29.5",
+    "@niivue/niivue": "0.69.0",
+    "events": "3.3.0",
+    "url": "0.11.4"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0",
+    "vite": "8.4.2"
+  }
+}

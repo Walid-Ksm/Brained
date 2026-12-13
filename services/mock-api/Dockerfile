@@ -1,9 +1,12 @@
 FROM python:3.11-slim
 
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY mock_api/ ./mock_api/
+COPY services/mock-api/requirements.txt services/mock-api/requirements.txt
+COPY ai/requirements-phase1.txt ai/requirements-phase1.txt
+RUN pip install --no-cache-dir -r services/mock-api/requirements.txt
+COPY services/mock-api/mock_api/ ./mock_api/
+COPY ai/geometry.py ai/geometry.py
+COPY ai/measures/ ai/measures/
 
 ENV PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001

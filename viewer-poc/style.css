@@ -1,0 +1,14 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101722; color: #edf3fa; }
+body { margin: 0; }
+main { max-width: 950px; padding: 32px 20px; margin: auto; }
+header, .toolbar, .footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: clamp(1.6rem, 4vw, 2.25rem); margin: 0; }
+p { color: #b7c5d8; margin: 8px 0 16px; }
+.workspace { overflow: hidden; border: 1px solid #344259; border-radius: 12px; background: #182233; }
+.toolbar, .footer { padding: 12px; }
+button, select { color: #eef6ff; background: #26354b; border: 1px solid #4c5d75; border-radius: 6px; padding: 8px 12px; }
+button[aria-pressed=true] { border-color: #81c7f5; background: #203f59; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #81c7f5; outline-offset: 2px; }
+#viewport { height: clamp(300px, 58vh, 580px); width: 100%; position: relative; background: #000; }
+#viewport canvas { display: block; width: 100%; height: 100%; }
+.notice, output { color: #c4d0df; font-size: .88rem; }

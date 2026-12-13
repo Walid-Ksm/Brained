@@ -23,7 +23,8 @@ from .models import (
     SubmitReview,
 )
 from .state import ApiError, MockState
-from .uploads import check_nifti
+from ai.geometry import GeometryError, require_same_grid
+from .uploads import read_nifti
 
 PREFIX = "/api/v1"
 router = APIRouter(prefix=PREFIX)
@@ -56,14 +57,26 @@ async def create_exam(
 ) -> Exam:
     exam_id = str(uuid4())
     sequences = []
+    reference = None
     form = await request.form()
     for sequence_type, upload in zip(SequenceType, (T1, T1CE, T2, FLAIR), strict=True):
         if len(form.getlist(sequence_type.value)) != 1:
             raise ApiError(422, "INVALID_REQUEST", "Supply one file per sequence.", sequence=sequence_type)
-        checksum = await run_in_threadpool(check_nifti, upload.file, upload.filename or "")
-        if checksum is None:
-            raise ApiError(415, "UNSUPPORTED_FORMAT", "Upload a single-file NIfTI (.nii or .nii.gz).", sequence=sequence_type)
-        sequences.append(Sequence(id=str(uuid4()), exam_id=exam_id, sequence_type=sequence_type, sha256=checksum))
+        try:
+            image, checksum = await run_in_threadpool(read_nifti, upload.file, upload.filename or "", sequence_type)
+            if reference is None:
+                reference = image
+            else:
+                require_same_grid(reference, image, sequence_type)
+        except GeometryError as error:
+            status = 415 if error.code == "UNSUPPORTED_FORMAT" else 422
+            raise ApiError(status, error.code, str(error), sequence=sequence_type) from error
+        sequence_id = str(uuid4())
+        sequences.append(Sequence(
+            id=sequence_id, exam_id=exam_id, sequence_type=sequence_type, sha256=checksum,
+            storage_key=f"mock/{exam_id}/{sequence_id}", dimensions=image.shape,
+            voxel_spacing=image.header.get_zooms()[:3], affine=image.affine.tolist(),
+        ))
     exam = Exam(
         id=exam_id,
         patient_ref=patient_ref,
@@ -75,15 +88,20 @@ async def create_exam(
     return exam
 
 
-@router.get("/exams/{id}", responses=error_docs(404, 422))
+@router.get("/exams/{id}", responses=error_docs(403, 404, 422))
 async def get_exam(request: Request, id: str) -> Exam:
+    if request.app.state.allow_failure and request.headers.get("X-Mock-Forbid") == "true":
+        raise ApiError(403, "FORBIDDEN", "Access to this exam is forbidden.")
     return request.app.state.mock.exam(id)
 
 
 @router.post("/analyses", status_code=202, responses=error_docs(404, 409, 422))
 async def create_analysis(request: Request, body: CreateAnalysis) -> Analysis:
-    fail = request.app.state.allow_failure and request.headers.get("X-Mock-Fail") == "true"
-    return request.app.state.mock.create_analysis(body.exam_id, fail)
+    dev = request.app.state.allow_failure
+    fail = dev and request.headers.get("X-Mock-Fail") == "true"
+    restart = dev and request.headers.get("X-Mock-Restart") == "true"
+    version = "mock-2" if dev and request.headers.get("X-Mock-Model-Version") == "mock-2" else "mock-1"
+    return request.app.state.mock.create_analysis(body.exam_id, fail, restart=restart, version=version)
 
 
 @router.get("/analyses/{id}", responses=error_docs(404, 422))

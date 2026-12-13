@@ -1,0 +1,4 @@
+-r ../requirements-phase3.txt
+-r ../../services/mock-api/requirements.txt
+boto3>=1.35,<2
+PyJWT[crypto]>=2.10,<3

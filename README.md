@@ -4,7 +4,7 @@
 
 ## Phase 0 mock API
 
-The FastAPI mock exposes the provisional `/api/v1` contract and marks every domain response and error with `"mock": true`. A worker simulates asynchronous processing and returns fixed, illustrative measurements. Exams, jobs, and reviews live in memory and reset on restart. Authentication, persistent jobs, full NIfTI geometry validation, and inference belong to later phases. Upload checks cover the extension and single-file NIfTI header signature. The mock stores sequence metadata and checksums and discards uploaded image bytes after the request.
+The FastAPI mock exposes the provisional `/api/v1` contract and marks every domain response and error with `"mock": true`. A worker returns simulated measurements. Exams, jobs, and reviews reset on restart. Uploads validate four finite 3D NIfTI sequences on the same millimetre grid. The response includes dimensions, spacing, affine, checksum and a simulated storage key. Uploaded bytes are discarded after the request. Authentication, persistent jobs, and inference belong to later phases.
 
 ### Run locally in PowerShell
 
@@ -32,6 +32,8 @@ Open the [interactive API docs](http://127.0.0.1:8000/api/v1/docs) or check [hea
 4. Read `GET /api/v1/patients/{id}/evolution` using the same `patient_ref`. The series shows the latest completed result per exam and flags mixed segmentation model versions.
 
 To exercise retry locally, start the server with `$env:MOCK_API_PROFILE = 'dev'` and send `X-Mock-Fail: true` when creating the analysis. After the job reports `FAILED`, `POST /api/v1/analyses/{id}/retry` requeues that analysis. The header has an effect only in the `dev` and `test` profiles.
+
+The live-mock test runner enables a test profile and exercises simulated `FORBIDDEN` and `WORKER_RESTART` responses, plus mixed-model evolution. These controls are disabled in the default profile. Use `python -m tests.run_live_mock` from the project root after installing the mock, Phase 3 and test dependencies.
 
 ### Run tests and export OpenAPI
 
@@ -64,3 +66,100 @@ tar -xf data/Task01_BrainTumour.tar -C data Task01_BrainTumour/dataset.json Task
 ```
 
 The inspector validates the volume and mask grids, prints the shape, voxel spacing, affine, and units, and writes geometry JSON, volume and distance CSVs, and axial overlays to `data/phase-1/`. The `brain_surface` distance assumes skull-stripped, co-registered input. Supply one to three training case IDs after `--case`. See the [Phase 1 evidence](docs/evidence/phase-1.md).
+
+## Phase 2 viewer proof of concept
+
+From the project root, prepare the public sample and build the static viewer. The same FLAIR volume and expert mask are available in both viewers.
+
+```powershell
+.\.venv\Scripts\python.exe viewer-poc/prepare_demo.py
+npm.cmd ci --prefix viewer-poc
+npm.cmd run build --prefix viewer-poc
+python -m http.server 4178 --bind 127.0.0.1 --directory viewer-poc/dist
+```
+
+Open the [local viewer](http://127.0.0.1:4178/). To run the browser checks, stop that static server and run `npm.cmd test --prefix viewer-poc`, which starts its own server and uses Microsoft Edge. See the [viewer comparison](docs/evidence/viewer-poc.md).
+
+## Phase 3 segmentation and evaluation
+
+Install the inference dependencies, then download `configs/inference.json` and `models/model.pt` from the [MONAI 0.5.4 bundle](https://huggingface.co/MONAI/brats_mri_segmentation/tree/0.5.4) into `data/models/brats_mri_segmentation/`, preserving the two subdirectories.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r ai/segmentation-service/requirements.txt
+.\.venv\Scripts\python.exe -m ai.segmentation --case BRATS_457 --device cpu --roi 96 96 96 --output data/phase-3/smoke/BRATS_457.nii.gz
+.\.venv\Scripts\python.exe -m ai.evaluation.run --case BRATS_306 BRATS_087 BRATS_353 --infer --device cpu --roi 96 96 96
+```
+
+Choose `--device cuda` with a CUDA-enabled PyTorch build. Insufficient free GPU memory triggers a logged fallback. The evaluation command requires the corresponding training images and expert masks under `data/Task01_BrainTumour/`. See [inference measurements](docs/evidence/phase-3/inference.md) and [evaluation evidence](docs/evidence/phase-3/evaluation.md).
+
+Run the internal FastAPI service with `python -m uvicorn app:app --app-dir ai/segmentation-service --port 8101`. Send four separate NIfTI files to `POST /api/v1/segmentations` as `T1`, `T1CE`, `T2`, and `FLAIR`. The defaults are CPU, ROI `96,96,96`, and local mask storage under `data/phase-3/masks/`. Configure `SEG_DEVICE`, `SEG_ROI`, and `SEG_OUTPUT_DIR` as needed. Set `SEG_S3_ENDPOINT` and `SEG_S3_BUCKET` with standard AWS credential environment variables to write to an existing private MinIO bucket.
+
+### Run nnU-Net on Kaggle or Colab
+
+1. Upload [the notebook](notebooks/train_nnunet_kaggle.ipynb), enable a GPU accelerator and attach the [fixed holdout file](ai/evaluation/msd_task01_holdout.txt). Set `HOLDOUT` in the first code cell.
+2. Attach the extracted `Task01_BrainTumour` directory and set `MSD`, or enable internet access and set `DOWNLOAD_TASK01_FROM_AWS = True` in the optional cell. The cell downloads the public Task01 archive directly from [AWS Open Data](https://registry.opendata.aws/msd/) and sets `MSD` automatically. Leave `CONFIG = "3d_fullres"` or set it to `"2d"` before planning.
+3. Run the setup, filtering and planning cells in order, then run **Step 1** to print the GPU and measured five-epoch benchmark result.
+4. Run **Step 2A** for `3d_fullres` or **Step 2B** for `2d`. The selected cell trains fold 0 using the verified 50-epoch trainer.
+5. Run **Export**. Download the printed ZIP from the runtime file browser and keep its printed SHA-256 with it.
+
+## Phase 4 local services
+
+Run from the project root with Java 21 and Docker Compose. Create local-only credentials once and keep `.env` untracked.
+
+```powershell
+if (!(Test-Path .env)) {
+  'DEMO_PASSWORD','WORKER_CLIENT_SECRET','DB_PASSWORD','MINIO_ROOT_PASSWORD' |
+    ForEach-Object { "$_=$([guid]::NewGuid().ToString('N'))" } |
+    Set-Content .env -Encoding utf8
+}
+mvn.cmd -f services/pom.xml package
+docker compose --profile phase4 build gateway patient imaging analysis dashboard segmentation minio
+docker compose --profile phase4 up --wait --no-build gateway
+python -m tests.phase4_e2e roles
+python -m tests.phase4_e2e recovery
+python -m tests.phase4_e2e full
+```
+
+The gateway listens on `127.0.0.1:8080` and Keycloak on `localhost:8180`. Users `doctor-a`, `doctor-b`, `patient-a`, `patient-b`, and `admin` use `DEMO_PASSWORD` from `.env`. The full test consumes the downloaded MONAI bundle and the public Task01 `BRATS_457` image. It checks login, upload, persistent processing, result, review, dashboard and audit.
+
+## Run the doctor and patient portals
+
+With the Compose stack running, install the frontend dependencies from the project root using `npm.cmd --prefix frontend ci`. Open two terminals and run one command in each:
+
+```powershell
+npm.cmd --prefix frontend run dev -w @brained/doctor
+npm.cmd --prefix frontend run dev -w @brained/patient
+```
+
+Open the [doctor portal](http://127.0.0.1:3100) as `doctor-a` and the [patient portal](http://127.0.0.1:3200) as `patient-a`. Both use the local Keycloak demo accounts.
+
+To verify the production builds and browser flow with Microsoft Edge installed, run `python -m tests.phase4_e2e full` to seed the sample before running:
+
+```powershell
+npm.cmd --prefix frontend run build:doctor
+npm.cmd --prefix frontend run build:patient
+npm.cmd --prefix frontend test
+```
+
+## Train and run the Cheng classifier on CPU
+
+Use Python 3.11 in an activated virtual environment. The download verifies the publisher checksums and the holdout assigns each patient to exactly one partition.
+
+```powershell
+python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r ai/classification-service/requirements.txt h5py matplotlib
+python ai/classification-service/download.py
+python ai/classification-service/train.py
+$env:CLASSIFICATION_URL='http://classification:8102'
+mvn.cmd -f services/pom.xml -pl analysis-service -am package
+docker compose --profile phase4 --profile phase6 build analysis classification
+docker compose --profile phase4 --profile phase6 up --wait --no-build gateway classification
+```
+
+New analyses use the independent T1CE classifier when `CLASSIFICATION_URL` is set. Its score is the raw output for the chosen class, and a classifier failure leaves successful segmentation results available.
+
+## Publish a deterministic report
+
+After rebuilding and starting the analysis service, open a completed analysis in the doctor portal and select **Ouvrir le rapport**. Approve the analysis in **Examens** before selecting **Publier le rapport**. The patient can open the published report under **Rapports**. The report keeps the measurements, model versions, and review status captured at publication.
+
+Run `python -m tests.phase7a_e2e` against local Compose to verify draft access, approval, publication, patient ownership, and the audit event using a synthetic exam.
