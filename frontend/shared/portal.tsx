@@ -73,6 +73,8 @@ const errors: Record<string, string> = {
   INVALID_STATE: "Cette action est indisponible dans l’état actuel.",
 }
 const format = new Intl.NumberFormat("fr", { maximumFractionDigits: 3 })
+const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" })
+const displayDate = (date: string) => dateFormat.format(new Date(date))
 const json = (body: object): RequestInit => ({
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 })
@@ -91,6 +93,15 @@ async function api<T>(path: string, options?: RequestInit): Promise<T> {
     throw new ApiError(response.status, details.error)
   }
   return response.json()
+}
+
+async function latestAnalysis(examId: string) {
+  try {
+    return await api<Analysis>(`analyses?exam_id=${encodeURIComponent(examId)}`)
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.status === 404) return null
+    throw failure
+  }
 }
 
 export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
@@ -258,10 +269,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         setEvolution(null)
         setSection(doctor ? "Patients" : "Examens")
       })}>
-      {section === "Patients" && <Card>
-        <CardHeader><CardTitle>Patients</CardTitle></CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {patients.map((record) => <Button key={record.id} variant="outline" onClick={() => {
+      {section === "Patients" && <PatientRegistry patients={patients} showError={showError} onOpen={(record) => {
             if (patient?.id !== record.id) {
               setExams([])
               setExam(null)
@@ -269,10 +277,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
             }
             setPatient(record)
             setSection("Examens")
-          }}>{record.id}</Button>)}
-          {!patients.length && <p>Aucun patient.</p>}
-        </CardContent>
-      </Card>}
+            window.location.hash = `/patients/${record.id}`
+          }} />}
       {patient && section === "Examens" && <div className="grid gap-5">
         <Card>
           <CardHeader><CardTitle>Examens de {patient.id}</CardTitle></CardHeader>
@@ -355,6 +361,76 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       {patient && section === "Rapports" && <ReportsPanel doctor={doctor} patient={patient.id}
         exams={exams} initialExam={exam?.id} showError={showError} />}
   </PortalShell>
+}
+
+function PatientRegistry({ patients, onOpen, showError }: {
+  patients: Patient[]; onOpen: (patient: Patient) => void; showError: (error: unknown) => void
+}) {
+  const [query, setQuery] = useState("")
+  const [filter, setFilter] = useState("")
+  const [rows, setRows] = useState<Record<string, { exam?: Exam; analysis: Analysis | null }> | null>(null)
+  useEffect(() => {
+    let active = true
+    Promise.all(patients.map(async (patient) => {
+      const [exam] = await api<Exam[]>(`exams?patient_ref=${encodeURIComponent(patient.id)}`)
+      return [patient.id, { exam, analysis: exam ? await latestAnalysis(exam.id) : null }] as const
+    })).then((items) => { if (active) setRows(Object.fromEntries(items)) })
+      .catch((failure) => { if (active) { setRows({}); showError(failure) } })
+    return () => { active = false }
+  }, [patients, showError])
+
+  const visible = patients.filter(({ id }) => id.toLowerCase().includes(query.trim().toLowerCase()) &&
+    (!filter || rows?.[id]?.analysis?.review_status === filter || rows?.[id]?.analysis?.processing_status === filter))
+  return <>
+    <PageHeading title="Registre des patients" description={`${patients.length} dossier${patients.length === 1 ? "" : "s"} accessible${patients.length === 1 ? "" : "s"}`} />
+    <Card className="gap-0 py-0">
+      <div className="flex items-center gap-3 border-b p-4">
+        <label className="flex w-72 items-center gap-2 rounded-md border border-input bg-background px-3 text-muted-foreground">
+          <Icon name="search" /><span className="sr-only">Rechercher un patient</span>
+          <Input type="search" placeholder="Rechercher par référence" value={query}
+            className="border-0 px-0 shadow-none focus-visible:ring-0" onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <select aria-label="Filtrer les dossiers par statut" value={filter} onChange={(event) => setFilter(event.target.value)}
+          className="h-9 rounded-md border border-input bg-background px-3">
+          <option value="">Tous les statuts</option>
+          <option value="PROCESSING">Analyse en cours</option>
+          <option value="PENDING">À examiner</option>
+          <option value="APPROVED">Approuvée</option>
+          <option value="FAILED">Échec de l’analyse</option>
+        </select>
+      </div>
+      <Table>
+        <TableHeader><TableRow>{["Patient", "Âge / sexe", "Dernier examen", "Volume tumoral",
+          "Classification", "Traitement et relecture", "Action"].map((title) => <TableHead key={title}>{title}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>{visible.map((patient) => {
+          const recent = rows?.[patient.id]
+          const analysis = recent?.analysis
+          const result = analysis?.result
+          const classification = result?.classification
+          return <TableRow key={patient.id}>
+            <TableCell><div className="flex items-center gap-3">
+              <span className="grid size-9 place-items-center rounded-full bg-secondary text-primary"><Icon name="person" /></span>
+              <span className="font-mono font-semibold">{patient.id}</span>
+            </div></TableCell>
+            <TableCell className="text-muted-foreground">Non renseignés</TableCell>
+            <TableCell>{recent?.exam ? displayDate(recent.exam.exam_date) : rows ? "Aucun examen" : "…"}</TableCell>
+            <TableCell className="font-mono">{result ? `${format.format(result.volume_cm3)} cm³` : "—"}</TableCell>
+            <TableCell>{classification?.status === "AVAILABLE" ?
+              <><span>{tumorTypes[classification.tumor_type ?? ""] ?? "Type inconnu"}</span>
+                {typeof classification.score === "number" && <p className="text-xs text-muted-foreground">
+                  Score {format.format(classification.score)}</p>}</> : "Indisponible"}</TableCell>
+            <TableCell>{analysis ? <div className="flex flex-wrap gap-1">
+              <StatusBadge value={analysis.processing_status}>{states[analysis.processing_status]}</StatusBadge>
+              <StatusBadge value={analysis.review_status}>{states[analysis.review_status]}</StatusBadge>
+            </div> : <span className="text-xs text-muted-foreground">{rows ? "Aucune analyse" : "Chargement…"}</span>}</TableCell>
+            <TableCell><Button variant="outline" size="sm" aria-label={`Dossier ${patient.id}`} onClick={() => onOpen(patient)}>
+              Dossier<Icon name="arrow_forward" /></Button></TableCell>
+          </TableRow>
+        })}</TableBody>
+      </Table>
+      {visible.length === 0 && <div className="p-4"><ScreenState icon="group_off">Aucun dossier correspondant.</ScreenState></div>}
+    </Card>
+  </>
 }
 
 function ReportsPanel({ doctor, patient, exams, initialExam, showError }: {
