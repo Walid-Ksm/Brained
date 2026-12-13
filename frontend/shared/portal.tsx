@@ -14,7 +14,7 @@ import { Viewer } from "./viewer"
 import { Icon, PageHeading, PortalShell, ScreenState, SignIn, StatusBadge, type NavItem } from "./shell"
 
 type Patient = { id: string; external_subject_ref: string }
-type Exam = { id: string; exam_date: string }
+type Exam = { id: string; patient_ref: string; exam_date: string; sequences: { sequence_type: string }[] }
 type Result = {
   volume_cm3: number
   max_diameter_mm: number
@@ -47,7 +47,7 @@ type Report = {
     mixed_model_versions: boolean
   }
 }
-type Section = "Patients" | "Examens" | "Visualiseur" | "Évolution" | "Rapports"
+type Section = "Patients" | "Examens" | "Import" | "Visualiseur" | "Évolution" | "Rapports"
 
 const sequences = ["T1", "T1CE", "T2", "FLAIR"]
 const states: Record<string, string> = {
@@ -138,6 +138,44 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
 
   useEffect(() => { void openSession() }, [openSession])
 
+  useEffect(() => {
+    if (session !== "signed-in" || !doctor) return
+    let active = true
+    let request = 0
+    async function restore() {
+      const current = ++request
+      const segments = window.location.hash.replace(/^#\/?/, "").split("/")
+      if (segments[0] === "exams" && segments[1]) {
+        try {
+          setAnalysis(null)
+          setLoadingAnalysis(true)
+          const view = await api<Exam>(`exams/${encodeURIComponent(segments[1])}`)
+          if (!active || current !== request) return
+          const owner = patients.find((entry) => entry.id === view.patient_ref)
+          if (!owner) return
+          setPatient(owner)
+          setExam(view)
+          setSection("Visualiseur")
+          return
+        } catch (failure) {
+          if (active && current === request) showError(failure)
+          return
+        }
+      }
+      const owner = patients.find((entry) => encodeURIComponent(entry.id) === segments[1])
+      if (segments[0] === "patients" && owner) {
+        const routes: Record<string, Section> = { import: "Import", evolution: "Évolution", reports: "Rapports" }
+        setPatient(owner)
+        setSection(routes[segments[2]] ?? "Examens")
+      } else {
+        setSection("Patients")
+      }
+    }
+    void restore()
+    window.addEventListener("hashchange", restore)
+    return () => { active = false; window.removeEventListener("hashchange", restore) }
+  }, [doctor, patients, session, showError])
+
   const patientId = patient?.id
   useEffect(() => {
     if (!patientId || session !== "signed-in") return
@@ -172,7 +210,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       })
       .finally(() => { if (active) setLoadingAnalysis(false) })
     return () => { active = false }
-  }, [examId, doctor, session, showError])
+  }, [exam, examId, doctor, session, showError])
 
   const processing = analysis?.processing_status
   const analysisId = analysis?.id
@@ -202,6 +240,19 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
     try { await task() } catch (failure) { showError(failure) } finally { setBusy(false) }
   }
 
+  function go(next: Section, destination = patient, selected = exam) {
+    setError("")
+    setSection(next)
+    const base = destination ? `/patients/${encodeURIComponent(destination.id)}` : "/patients"
+    const routes: Record<Section, string> = { Patients: "/patients", Examens: doctor ? base : "/exams",
+      Import: `${base}/import`, Visualiseur: selected ? `/exams/${encodeURIComponent(selected.id)}` : base,
+      Évolution: doctor ? `${base}/evolution` : "/evolution", Rapports: doctor ? `${base}/reports` : "/reports" }
+    if (window.location.hash !== `#${routes[next]}`) {
+      window.history.pushState(null, "", `#${routes[next]}`)
+      window.scrollTo({ top: 0 })
+    }
+  }
+
   function selectExam(selected: Exam) {
     setError("")
     if (exam?.id !== selected.id) {
@@ -209,8 +260,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       setLoadingAnalysis(true)
     }
     setExam(selected)
-    setSection("Visualiseur")
-    window.location.hash = `/exams/${selected.id}`
+    go("Visualiseur", patient, selected)
   }
 
   function login(event: FormEvent<HTMLFormElement>) {
@@ -245,11 +295,11 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
     })
   }
 
-  const tabs: Section[] = doctor ? ["Patients", "Examens", "Visualiseur", "Évolution", "Rapports"] :
+  const tabs: Section[] = doctor ? ["Patients", "Examens", "Import", "Visualiseur", "Évolution", "Rapports"] :
     ["Examens", "Évolution", "Rapports"]
-  const icons: Record<Section, string> = { Patients: "group", Examens: "radiology", Visualiseur: "view_in_ar",
+  const icons: Record<Section, string> = { Patients: "group", Examens: "radiology", Import: "upload_file", Visualiseur: "view_in_ar",
     Évolution: "timeline", Rapports: "description" }
-  const items: NavItem[] = tabs.map((tab) => ({ id: tab, label: tab,
+  const items: NavItem[] = tabs.map((tab) => ({ id: tab, label: tab === "Import" ? "Importer une IRM" : tab,
     icon: icons[tab], disabled: (tab !== "Patients" && !patient) || (tab === "Visualiseur" && !exam) }))
 
   if (session !== "signed-in") {
@@ -257,7 +307,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
   }
 
   return <PortalShell doctor={doctor} current={section} items={items} context={patient?.id} error={error}
-    navigate={(newSection) => { setError(""); setSection(newSection as Section) }}
+    navigate={(newSection) => go(newSection as Section)}
     logout={() => void action(async () => {
         await fetch("/api/session", { method: "DELETE" })
         setSession("signed-out")
@@ -268,6 +318,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         setAnalysis(null)
         setEvolution(null)
         setSection(doctor ? "Patients" : "Examens")
+        window.history.replaceState(null, "", window.location.pathname)
       })}>
       {section === "Patients" && <PatientRegistry patients={patients} showError={showError} onOpen={(record) => {
             if (patient?.id !== record.id) {
@@ -276,22 +327,21 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
               setAnalysis(null)
             }
             setPatient(record)
-            setSection("Examens")
-            window.location.hash = `/patients/${record.id}`
+            go("Examens", record)
           }} />}
-      {patient && section === "Examens" && <div className="grid gap-5">
+      {doctor && patient && section === "Examens" && <DoctorDossier patient={patient} exams={exams}
+        loading={loadingExams} open={selectExam} navigate={go} showError={showError} />}
+      {!doctor && patient && section === "Examens" && <div className="grid gap-5">
         <Card>
           <CardHeader><CardTitle>Examens de {patient.id}</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {loadingExams && <p role="status">Chargement des examens…</p>}
             {!loadingExams && exams.length === 0 && <p>Aucun examen.</p>}
-            {exams.map((record) => doctor ?
-              <Button key={record.id} data-exam-id={record.id} variant={exam?.id === record.id ? "default" : "outline"}
-                onClick={() => selectExam(record)}>{record.exam_date}</Button> :
-              <Badge key={record.id} variant="secondary">{record.exam_date}</Badge>)}
+            {exams.map((record) => <Badge key={record.id} variant="secondary">{record.exam_date}</Badge>)}
           </CardContent>
         </Card>
-        {doctor && <Card>
+      </div>}
+      {doctor && patient && section === "Import" && <Card>
           <CardHeader><CardTitle>Importer un examen</CardTitle></CardHeader>
           <CardContent><form onSubmit={upload} className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
@@ -304,13 +354,12 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
             </div>)}
             <Button className="self-end" disabled={busy}>Importer les séquences</Button>
           </form></CardContent>
-        </Card>}
-      </div>}
+      </Card>}
       {doctor && exam && section === "Visualiseur" && <>
         <PageHeading title="Visualiseur IRM" description={`Examen du ${exam.exam_date} · Séquence FLAIR`} actions={
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setSection("Examens")}><Icon name="arrow_back" />Examens</Button>
-            {analysis?.result && <Button onClick={() => setSection("Rapports")}>
+            <Button variant="outline" onClick={() => go("Examens")}><Icon name="arrow_back" />Examens</Button>
+            {analysis?.result && <Button onClick={() => go("Rapports")}>
               <Icon name="edit_note" />Ouvrir le rapport
             </Button>}
           </div>} />
@@ -429,6 +478,69 @@ function PatientRegistry({ patients, onOpen, showError }: {
         })}</TableBody>
       </Table>
       {visible.length === 0 && <div className="p-4"><ScreenState icon="group_off">Aucun dossier correspondant.</ScreenState></div>}
+    </Card>
+  </>
+}
+
+function DoctorDossier({ patient, exams, loading, open, navigate, showError }: {
+  patient: Patient; exams: Exam[]; loading: boolean; open: (exam: Exam) => void
+  navigate: (section: Section) => void; showError: (error: unknown) => void
+}) {
+  const [records, setRecords] = useState<Record<string, Analysis | null>>({})
+  useEffect(() => {
+    let active = true
+    setRecords({})
+    Promise.all(exams.map(async (exam) => [exam.id, await latestAnalysis(exam.id)] as const))
+      .then((analyses) => { if (active) setRecords(Object.fromEntries(analyses)) })
+      .catch((failure) => { if (active) showError(failure) })
+    return () => { active = false }
+  }, [exams, showError])
+  const mostRecent = exams.map((exam) => records[exam.id]?.result).find((result) => result !== undefined)
+
+  return <>
+    <PageHeading title="Dossier patient" description="Historique des examens d’imagerie"
+      actions={<Button onClick={() => navigate("Import")}><Icon name="upload_file" />Nouvel examen IRM</Button>} />
+    <Card className="py-5"><CardContent className="flex items-center justify-between gap-6">
+      <div className="flex items-center gap-4">
+        <span className="grid size-14 place-items-center rounded-xl bg-secondary text-primary">
+          <Icon name="folder_shared" className="[--icon-size:28px]" /></span>
+        <div><p className="text-lg font-semibold">{patient.id}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Âge, sexe et médecin référent non renseignés</p></div>
+      </div>
+      <div className="border-l pl-6 text-right">
+        <p className="text-xs text-muted-foreground">Dernier volume tumoral mesuré</p>
+        <p className="font-mono text-2xl font-bold text-primary">{mostRecent ?
+          `${format.format(mostRecent.volume_cm3)} cm³` : "—"}</p>
+      </div>
+    </CardContent></Card>
+    <div className="flex gap-3 border-b">
+      <Button variant="ghost" className="rounded-b-none border-b-2 border-primary text-primary">
+        <Icon name="radiology" />Examens IRM ({exams.length})</Button>
+      <Button variant="ghost" onClick={() => navigate("Évolution")}><Icon name="timeline" />Évolution volumique</Button>
+      <Button variant="ghost" onClick={() => navigate("Rapports")}><Icon name="description" />Comptes-rendus</Button>
+    </div>
+    <Card className="gap-0 py-0">
+      <CardHeader className="border-b p-5"><CardTitle>Historique des examens</CardTitle></CardHeader>
+      {loading ? <div className="p-4"><ScreenState loading>Chargement des examens…</ScreenState></div> :
+        exams.length === 0 ? <div className="p-4"><ScreenState icon="radiology">Aucun examen.</ScreenState></div> :
+          <Table>
+            <TableHeader><TableRow>{["Date de l’examen", "Format et séquences", "Volume (cm³)",
+              "Traitement", "Relecture", "Actions"].map((title) => <TableHead key={title}>{title}</TableHead>)}</TableRow></TableHeader>
+            <TableBody>{exams.map((exam) => {
+              const analysis = records[exam.id]
+              return <TableRow key={exam.id}>
+                <TableCell className="font-semibold">{displayDate(exam.exam_date)}</TableCell>
+                <TableCell><Badge variant="secondary">NIfTI</Badge>
+                  <p className="mt-1 font-mono text-xs text-muted-foreground">{exam.sequences.map((sequence) => sequence.sequence_type).join(" · ")}</p></TableCell>
+                <TableCell className="font-mono">{analysis?.result ? format.format(analysis.result.volume_cm3) : "—"}</TableCell>
+                <TableCell>{analysis ? <StatusBadge value={analysis.processing_status}>{states[analysis.processing_status]}</StatusBadge> :
+                  <span className="text-xs text-muted-foreground">{analysis === null ? "Aucune analyse" : "Chargement…"}</span>}</TableCell>
+                <TableCell>{analysis ? <StatusBadge value={analysis.review_status}>{states[analysis.review_status]}</StatusBadge> : "—"}</TableCell>
+                <TableCell><Button size="sm" variant={analysis?.result ? "default" : "outline"} data-exam-id={exam.id}
+                  onClick={() => open(exam)}><Icon name="view_in_ar" />{analysis?.result ? "Ouvrir le visualiseur" : "Voir l’examen"}</Button></TableCell>
+              </TableRow>
+            })}</TableBody>
+          </Table>}
     </Card>
   </>
 }
