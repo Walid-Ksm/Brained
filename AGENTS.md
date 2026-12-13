@@ -138,7 +138,7 @@ Result shape:
   "volume_cm3": 0.0,
   "max_diameter_mm": 0.0,
   "region_volumes_cm3": {"region_name": 0.0},
-  "distances_mm": [{"structure": "name", "distance_mm": 0.0}],
+  "distances_mm": [{"structure": "brain_surface", "region": "whole_tumor", "distance_mm": 0.0}],
   "classification": {"status": "AVAILABLE", "tumor_type": "string", "score": 0.0},
   "model_info": {
     "segmentation_model": "name", "segmentation_version": "x", "weights_sha256": "...",
@@ -148,6 +148,7 @@ Result shape:
 }
 ```
 
+- Report one `brain_surface` distance entry per region: `whole_tumor`, `tumor_core`, and `enhancing_tumor`. Set `distance_mm` to null when either mask is empty. The derivation assumes skull-stripped, co-registered MRI.
 - `score` is a raw model output, **not** a calibrated probability. Do not call it a probability in code, API or UI unless calibration is implemented and evaluated.
 - `mixed_model_versions` is true when the evolution series mixes segmentation model versions. The UI must warn that volume changes across versions may reflect the model, not the tumor.
 - Errors use one shape: `{"error": "CODE", "message": "...", "details": {}}`. Stable codes include `UNSUPPORTED_FORMAT`, `MISSING_SEQUENCE`, `GEOMETRY_MISMATCH`, `NOT_FOUND`, `ANALYSIS_ACTIVE`, `INVALID_STATE`, `FORBIDDEN`, `WORKER_RESTART`.

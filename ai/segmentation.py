@@ -18,8 +18,10 @@ from monai.inferers import sliding_window_inference
 from monai.networks.nets import SegResNet
 from monai.transforms import NormalizeIntensity
 
-from .brats import TUMOR_LABELS, bundle_regions_to_labels, load_sequences, stack_bundle_inputs
+from .brats import REGION_LABELS, TUMOR_LABELS, bundle_regions_to_labels, load_sequences, stack_bundle_inputs
 from .geometry import GeometryError, validate_mask, validate_sequences
+from .measures import STRUCTURE_MASKS, region_distances_mm
+from .measures.affine import canonical_geometry
 
 BUNDLE_ROOT = Path("data/models/brats_mri_segmentation")
 MODEL = "brats_mri_segmentation"
@@ -83,6 +85,17 @@ def _peak_process_memory():
     return peak if sys.platform == "darwin" else peak * 1024
 
 
+def measure_region_distances(labels, sequences, affine):
+    structure = "brain_surface"
+    surface = STRUCTURE_MASKS[structure](image.dataobj for image in sequences.values())
+    regions = {name: np.isin(labels, ids) for name, ids in REGION_LABELS.items()}
+    distances = region_distances_mm(regions, surface, affine)
+    return [
+        {"structure": structure, "region": region, "distance_mm": distance}
+        for region, distance in distances.items()
+    ]
+
+
 class Segmenter:
     def __init__(self, config: InferenceConfig, bundle_root: Path = BUNDLE_ROOT):
         self.config = config
@@ -127,6 +140,10 @@ class Segmenter:
         reference = validate_sequences(sequences)
         if not np.allclose(np.linalg.norm(reference.affine[:3, :3], axis=0), 1, rtol=0, atol=1e-3):
             raise GeometryError("INVALID_GEOMETRY", "MONAI BraTS requires 1 mm isotropic input.")
+        try:
+            canonical_geometry(reference.affine, reference.shape)
+        except ValueError as error:
+            raise GeometryError("INVALID_GEOMETRY", str(error)) from error
 
         with self._lock:
             image = NormalizeIntensity(nonzero=True, channel_wise=True)(
@@ -149,6 +166,7 @@ class Segmenter:
                 LOGGER.warning("%s Falling back to CPU inference.", fallback)
                 device = "cpu"
                 labels, seconds, peak_gpu = self._infer(image, device)
+            distances = measure_region_distances(labels, sequences, reference.affine)
             save_mask(labels, reference, output)
             return {
                 "model": MODEL,
@@ -165,6 +183,7 @@ class Segmenter:
                 "inference_seconds": seconds,
                 "torch_version": str(torch.__version__),
                 "torch_cpu_threads": torch.get_num_threads(),
+                "distances_mm": distances,
             }
 
 

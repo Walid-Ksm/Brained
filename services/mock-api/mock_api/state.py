@@ -14,6 +14,7 @@ from .models import (
     Result,
     Review,
     SubmitReview,
+    StructureDistance,
 )
 
 ACTIVE_STATUSES = {ProcessingStatus.QUEUED, ProcessingStatus.PROCESSING}
@@ -143,7 +144,11 @@ def sample_result() -> Result:
         volume_cm3=12.5,
         max_diameter_mm=29.0,
         region_volumes_cm3={"mock_tumor": 12.5},
-        distances_mm=[],
+        distances_mm=[
+            StructureDistance(structure="brain_surface", region="whole_tumor", distance_mm=2.5),
+            StructureDistance(structure="brain_surface", region="tumor_core", distance_mm=6.0),
+            StructureDistance(structure="brain_surface", region="enhancing_tumor", distance_mm=None),
+        ],
         classification=Classification(status=ClassificationStatus.NOT_RUN),
         model_info=ModelInfo(
             segmentation_model="mock-segmentation",

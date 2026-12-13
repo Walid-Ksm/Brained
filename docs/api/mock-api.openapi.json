@@ -524,8 +524,24 @@
       "StructureDistance": {
         "properties": {
           "distance_mm": {
-            "title": "Distance Mm",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Mm"
+          },
+          "region": {
+            "enum": [
+              "whole_tumor",
+              "tumor_core",
+              "enhancing_tumor"
+            ],
+            "title": "Region",
+            "type": "string"
           },
           "structure": {
             "title": "Structure",
@@ -534,6 +550,7 @@
         },
         "required": [
           "structure",
+          "region",
           "distance_mm"
         ],
         "title": "StructureDistance",

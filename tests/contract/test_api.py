@@ -125,6 +125,16 @@ class ApiContractTests(unittest.TestCase):
             self.assertGreaterEqual(result["max_diameter_mm"], 0)
             self.assertIsInstance(result["region_volumes_cm3"], dict)
             self.assertIsInstance(result["distances_mm"], list)
+            distances = result["distances_mm"]
+            self.assertEqual(len(distances), 3)
+            self.assertEqual(
+                {(entry["structure"], entry["region"]) for entry in distances},
+                {("brain_surface", name) for name in ("whole_tumor", "tumor_core", "enhancing_tumor")},
+            )
+            for entry in distances:
+                self.assertEqual(set(entry), {"structure", "region", "distance_mm"})
+                if entry["distance_mm"] is not None:
+                    self.assertGreaterEqual(entry["distance_mm"], 0)
             classification = result["classification"]
             self.assertIn(classification["status"], {"AVAILABLE", "FAILED", "NOT_RUN"})
             if classification["status"] == "AVAILABLE":

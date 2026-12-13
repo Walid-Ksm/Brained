@@ -46,8 +46,50 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "RegionDistance": {
+        "properties": {
+          "distance_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Mm"
+          },
+          "region": {
+            "enum": [
+              "whole_tumor",
+              "tumor_core",
+              "enhancing_tumor"
+            ],
+            "title": "Region",
+            "type": "string"
+          },
+          "structure": {
+            "title": "Structure",
+            "type": "string"
+          }
+        },
+        "required": [
+          "structure",
+          "region",
+          "distance_mm"
+        ],
+        "title": "RegionDistance",
+        "type": "object"
+      },
       "SegmentationResponse": {
         "properties": {
+          "distances_mm": {
+            "items": {
+              "$ref": "#/components/schemas/RegionDistance"
+            },
+            "title": "Distances Mm",
+            "type": "array"
+          },
           "mask_key": {
             "title": "Mask Key",
             "type": "string"
@@ -65,7 +107,8 @@
         "required": [
           "mask_key",
           "storage",
-          "provenance"
+          "provenance",
+          "distances_mm"
         ],
         "title": "SegmentationResponse",
         "type": "object"

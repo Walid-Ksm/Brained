@@ -67,7 +67,8 @@ class Classification(BaseModel):
 
 class StructureDistance(BaseModel):
     structure: str
-    distance_mm: float
+    region: Literal["whole_tumor", "tumor_core", "enhancing_tumor"]
+    distance_mm: float | None
 
 
 class ModelInfo(BaseModel):

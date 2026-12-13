@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 
 import numpy as np
-from nibabel.orientations import apply_orientation, inv_ornt_aff, io_orientation
+from nibabel.orientations import apply_orientation
 from scipy.ndimage import distance_transform_edt
 
-from .affine import validate_affine
+from .affine import canonical_geometry
 from .measurements import _mask_array
 
 
@@ -24,19 +24,12 @@ def nearest_structure_points(tumor_mask, structure_mask, affine) -> NearestPoint
     reorientation to RAS, oblique and sheared grids are rejected because
     spacing alone cannot describe distances on those grids under this contract.
     """
-    matrix = validate_affine(affine)
     tumor = _mask_array(tumor_mask).astype(bool, copy=False)
     structure = _mask_array(structure_mask).astype(bool, copy=False)
     if tumor.shape != structure.shape:
         raise ValueError("Tumor and structure masks must have the same grid shape.")
 
-    orientation = io_orientation(matrix)
-    canonical_affine = matrix @ inv_ornt_aff(orientation, tumor.shape)
-    axes = canonical_affine[:3, :3]
-    spacing = np.linalg.norm(axes, axis=0)
-    if not np.allclose(axes / spacing, np.eye(3), rtol=0, atol=1e-6):
-        raise ValueError("Distance requires an axis-aligned grid after reorientation. Oblique or sheared affine supplied.")
-
+    orientation, spacing = canonical_geometry(affine, tumor.shape)
     tumor = apply_orientation(tumor, orientation)
     structure = apply_orientation(structure, orientation)
     if not tumor.any() or not structure.any():
@@ -53,3 +46,20 @@ def distance_to_structure_mm(tumor_mask, structure_mask, affine) -> float | None
     """Return the minimum physical distance in millimetres or None for an empty mask."""
     nearest = nearest_structure_points(tumor_mask, structure_mask, affine)
     return None if nearest is None else nearest.distance_mm
+
+
+def region_distances_mm(regions, structure_mask, affine) -> dict[str, float | None]:
+    """Measure named regions against one structure using a single distance transform."""
+    structure = _mask_array(structure_mask).astype(bool, copy=False)
+    masks = {name: _mask_array(mask).astype(bool, copy=False) for name, mask in regions.items()}
+    if any(mask.shape != structure.shape for mask in masks.values()):
+        raise ValueError("Tumor and structure masks must have the same grid shape.")
+    orientation, spacing = canonical_geometry(affine, structure.shape)
+    result = dict.fromkeys(masks)
+    nonempty = {name: mask for name, mask in masks.items() if mask.any()}
+    if nonempty and structure.any():
+        structure = apply_orientation(structure, orientation)
+        distances = distance_transform_edt(~structure, sampling=spacing)
+        for name, mask in nonempty.items():
+            result[name] = float(distances[apply_orientation(mask, orientation)].min())
+    return result

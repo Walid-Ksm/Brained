@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 import nibabel as nib
@@ -14,10 +14,17 @@ from ai.geometry import GeometryError
 from ai.segmentation import DEFAULT_ROI, InferenceConfig, Segmenter
 
 
+class RegionDistance(BaseModel):
+    structure: str
+    region: Literal["whole_tumor", "tumor_core", "enhancing_tumor"]
+    distance_mm: float | None
+
+
 class SegmentationResponse(BaseModel):
     mask_key: str
     storage: str
     provenance: dict
+    distances_mm: list[RegionDistance]
 
 
 def create_app(segmenter: Segmenter | None = None, output_dir: Path | None = None) -> FastAPI:
@@ -65,6 +72,7 @@ def create_app(segmenter: Segmenter | None = None, output_dir: Path | None = Non
             key = f"{uuid4()}.nii.gz"
             temporary_mask = staged / key
             provenance = segmenter.predict(images, temporary_mask)
+            distances = provenance.pop("distances_mm")
             if s3_endpoint and s3_bucket:
                 import boto3
 
@@ -74,7 +82,7 @@ def create_app(segmenter: Segmenter | None = None, output_dir: Path | None = Non
                 output_dir.mkdir(parents=True, exist_ok=True)
                 shutil.move(temporary_mask, output_dir / key)
                 storage = "local"
-        return SegmentationResponse(mask_key=key, storage=storage, provenance=provenance)
+        return SegmentationResponse(mask_key=key, storage=storage, provenance=provenance, distances_mm=distances)
 
     return app
 

@@ -1,4 +1,5 @@
 import numpy as np
+from nibabel.orientations import inv_ornt_aff, io_orientation
 
 
 def validate_affine(affine) -> np.ndarray:
@@ -15,3 +16,15 @@ def validate_affine(affine) -> np.ndarray:
     if not np.isfinite(voxel_volume) or voxel_volume <= 0:
         raise ValueError("The spatial affine must be invertible and have finite voxel volume.")
     return matrix
+
+
+def canonical_geometry(affine, shape):
+    """Return the orientation and spacing of an axis-aligned grid in RAS order."""
+    matrix = validate_affine(affine)
+    orientation = io_orientation(matrix)
+    canonical_affine = matrix @ inv_ornt_aff(orientation, shape)
+    axes = canonical_affine[:3, :3]
+    spacing = np.linalg.norm(axes, axis=0)
+    if not np.allclose(axes / spacing, np.eye(3), rtol=0, atol=1e-6):
+        raise ValueError("Distance requires an axis-aligned grid after reorientation. Oblique or sheared affine supplied.")
+    return orientation, spacing

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from ai.geometry import GeometryError, SEQUENCES
-from ai.segmentation import InferenceConfig, Segmenter, _select_device, save_mask
+from ai.segmentation import InferenceConfig, Segmenter, _select_device, measure_region_distances, save_mask
 
 
 def test_geometry_fails_before_checkpoint_is_loaded(tmp_path):
@@ -46,3 +46,18 @@ def test_cuda_fallback_happens_before_loading_model():
 def test_invalid_roi_is_rejected():
     with pytest.raises(ValueError, match="divisible by 8"):
         InferenceConfig(roi=(95, 96, 96))
+
+
+def test_three_nested_regions_have_distinct_distance_entries():
+    affine = np.eye(4)
+    brain = np.zeros((9, 9, 9), dtype=np.float32)
+    brain[1:8, 1:8, 1:8] = 1
+    labels = np.zeros_like(brain, dtype=np.uint8)
+    labels[1, 4, 4] = 1
+    labels[3, 4, 4] = 2
+    result = measure_region_distances(labels, {"T1": nib.Nifti1Image(brain, affine)}, affine)
+    assert result == [
+        {"structure": "brain_surface", "region": "whole_tumor", "distance_mm": 0.0},
+        {"structure": "brain_surface", "region": "tumor_core", "distance_mm": 2.0},
+        {"structure": "brain_surface", "region": "enhancing_tumor", "distance_mm": None},
+    ]
