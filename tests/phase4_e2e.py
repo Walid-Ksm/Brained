@@ -121,7 +121,7 @@ def end_to_end(gateway, actors):
     path = f"analyses/{response.json()['id']}"
     analysis = wait_for(gateway, doctor, path, lambda body: body["processing_status"] in {"COMPLETED", "FAILED"})
     assert analysis["processing_status"] == "COMPLETED", analysis
-    assert analysis["result"]["mask_key"] and len(analysis["result"]["distances_mm"]) == 3
+    assert len(analysis["result"]["distances_mm"]) == 3
     assert analysis["result"]["volume_cm3"] >= 0
     other = gateway.get(path, headers=actors["patient-b"])
     assert other.status_code == 403 and other.json()["error"] == "FORBIDDEN"

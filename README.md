@@ -114,7 +114,7 @@ if (!(Test-Path .env)) {
 }
 mvn.cmd -f services/pom.xml package
 docker compose --profile phase4 build gateway patient imaging analysis dashboard segmentation minio
-docker compose --profile phase4 up -d --no-build gateway
+docker compose --profile phase4 up --wait --no-build gateway
 python -m tests.phase4_e2e roles
 python -m tests.phase4_e2e recovery
 python -m tests.phase4_e2e full

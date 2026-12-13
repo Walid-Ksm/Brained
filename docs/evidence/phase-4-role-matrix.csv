@@ -1,0 +1,13 @@
+actor,endpoint,expected,actual
+doctor-a,GET /api/v1/patients/patient-demo-a,200,200
+doctor-a,GET /api/v1/patients/patient-demo-b,403,403
+doctor-b,GET /api/v1/patients/patient-demo-a,403,403
+patient-a,GET /api/v1/patients/patient-demo-a,200,200
+patient-a,GET /api/v1/patients/patient-demo-b,403,403
+patient-a,GET /api/v1/patients/patient-demo-a/evolution,200,200
+patient-a,GET /api/v1/patients/patient-demo-b/evolution,403,403
+admin,GET /api/v1/patients/patient-demo-a,403,403
+admin,GET /api/v1/patients/patient-demo-a/evolution,403,403
+admin,GET /api/v1/audit,200,200
+doctor-a,GET /api/v1/audit,403,403
+anonymous,GET /api/v1/patients/patient-demo-a,401,401

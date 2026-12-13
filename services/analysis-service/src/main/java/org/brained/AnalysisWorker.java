@@ -54,6 +54,7 @@ class AnalysisWorker {
     }
 
     @EventListener(ApplicationReadyEvent.class)
+    @Scheduled(fixedDelay = 30_000, initialDelay = 30_000)
     void recover() { jobs.recover(staleSeconds); }
 
     @jakarta.annotation.PreDestroy
@@ -112,10 +113,9 @@ class AnalysisWorker {
             result.put("max_diameter_mm", measurements.get("max_diameter_mm"));
             result.put("region_volumes_cm3", measurements.get("region_volumes_cm3"));
             result.put("distances_mm", output.get("distances_mm"));
-            result.put("mask_key", output.get("mask_key"));
             result.put("classification", classification);
             result.put("model_info", model);
-            jobs.finish(row, result, version, preprocessing, null);
+            jobs.finish(row, result, version, preprocessing, (String) Objects.requireNonNull(output.get("mask_key")), null);
             LOG.info("stage=segmentation outcome=COMPLETED analysis={} correlation={} latency_ms={}",
                 row.view().id(), row.correlation(), (System.nanoTime() - start) / 1_000_000);
         } catch (Exception error) {
@@ -126,7 +126,7 @@ class AnalysisWorker {
                     && Set.of("UNSUPPORTED_FORMAT", "GEOMETRY_MISMATCH", "INVALID_GEOMETRY", "MISSING_SEQUENCE").contains(value))
                     code = value;
             }
-            jobs.finish(row, null, null, null, code);
+            jobs.finish(row, null, null, null, null, code);
             LOG.warn("stage=segmentation outcome={} analysis={} correlation={} latency_ms={}",
                 code, row.view().id(), row.correlation(), (System.nanoTime() - start) / 1_000_000);
         }

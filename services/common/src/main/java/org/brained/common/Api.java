@@ -15,16 +15,21 @@ public class Api {
     public static class Failure extends RuntimeException {
         public final int status;
         public final String code;
+        public final Map<String, Object> details;
         public Failure(int status, String code, String message) {
+            this(status, code, message, Map.of());
+        }
+        public Failure(int status, String code, String message, Map<String, Object> details) {
             super(message);
             this.status = status;
             this.code = code;
+            this.details = details;
         }
     }
 
     @ExceptionHandler(Failure.class)
     ResponseEntity<Error> fail(Failure issue) {
-        return ResponseEntity.status(issue.status).body(new Error(issue.code, issue.getMessage(), Map.of()));
+        return ResponseEntity.status(issue.status).body(new Error(issue.code, issue.getMessage(), issue.details));
     }
 
     @ExceptionHandler({IllegalArgumentException.class, org.springframework.web.bind.ServletRequestBindingException.class,

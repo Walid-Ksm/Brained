@@ -106,14 +106,16 @@ class AnalysisJobs {
     }
 
     @Transactional
-    void finish(Row row, Map<String, Object> result, String version, String preprocessing, String error) {
+    void finish(Row row, Map<String, Object> result, String version, String preprocessing, String maskKey, String error) {
         int changed = db.sql("""
             update analysis set processing_status=:status, completed_at=now(), result=cast(:result as jsonb),
-                error_code=:error, segmentation_model_version=:version, preprocessing_version=:preprocessing
+                error_code=:error, segmentation_model_version=:version, preprocessing_version=:preprocessing,
+                mask_key=:mask
             where id=:id and attempt_count=:attempt and processing_status='PROCESSING'
             """).param("status", error == null ? "COMPLETED" : "FAILED")
             .param("result", result == null ? null : encode(result)).param("error", error)
             .param("version", version).param("preprocessing", preprocessing)
+            .param("mask", maskKey)
             .param("id", row.view.id).param("attempt", row.view.attemptCount).update();
         if (changed != 0) audit("analysis-worker", error == null ? "ANALYSIS_COMPLETED" : "ANALYSIS_FAILED",
             row.view.id, error == null ? "SUCCESS" : error, row.correlation);

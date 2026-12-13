@@ -50,10 +50,12 @@ class Exams {
         catch (java.time.format.DateTimeParseException error) { throw new IllegalArgumentException("exam_date"); }
         var id = Api.id();
         var received = new ArrayList<Sequence>();
+        var missing = TYPES.stream().filter(type -> files.get(type) == null || files.get(type).isEmpty()).toList();
+        if (!missing.isEmpty())
+            throw new Api.Failure(422, "MISSING_SEQUENCE", "All four sequences are required.", Map.of("sequences", missing));
         NiftiGeometry first = null;
         for (var type : TYPES) {
             var parts = files.get(type);
-            if (parts == null || parts.isEmpty()) throw new Api.Failure(422, "MISSING_SEQUENCE", "Missing sequence " + type);
             if (parts.size() != 1) throw new Api.Failure(422, "INVALID_REQUEST", "Supply one file per sequence.");
             var file = parts.getFirst();
             var grid = NiftiGeometry.read(file);
