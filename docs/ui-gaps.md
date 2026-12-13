@@ -4,3 +4,4 @@
 - D1 — Demographics and patient creation are unavailable. The registry uses authorized dossier references and marks age and sex as unavailable.
 - D2 — Patient demographics, facility and scanner metadata are unavailable. The dossier shows available sequence and exam details.
 - D3 — The API provides job states and errors. The upload shows four file selections and a loading state instead of a transfer percentage, ETA or inferred sequence labels.
+- D5 — The evolution endpoint supplies dates, volumes and versions. RANO assessments, per-point review and synchronized image comparisons are unavailable.

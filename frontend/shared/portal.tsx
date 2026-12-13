@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState, type FormEvent } from "react"
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { Alert, AlertDescription } from "./ui/alert"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
@@ -392,7 +392,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
           </div>}
         </>}
       </>}
-      {section === "Évolution" && <EvolutionPanel series={evolution} />}
+      {section === "Évolution" && (doctor ?
+        <DoctorEvolution series={evolution} openReports={() => go("Rapports")} /> : <EvolutionPanel series={evolution} />)}
       {patient && section === "Rapports" && <ReportsPanel doctor={doctor} patient={patient.id}
         exams={exams} initialExam={exam?.id} showError={showError} />}
   </PortalShell>
@@ -717,6 +718,74 @@ function ModelVersionWarning() {
   return <Alert><AlertDescription>
     Plusieurs versions de segmentation ont été utilisées. Une variation de volume peut être liée au changement de modèle.
   </AlertDescription></Alert>
+}
+
+function VolumeChart({ series }: { series: Evolution }) {
+  return <div className="h-[310px] w-full" aria-label="Évolution du volume tumoral en cm³">
+    <ResponsiveContainer width="100%" height="100%">
+      <ComposedChart data={series.measurements} margin={{ top: 16, right: 20, bottom: 4, left: 0 }}>
+        <defs><linearGradient id="volume-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#14a3a3" stopOpacity={0.22} />
+          <stop offset="100%" stopColor="#14a3a3" stopOpacity={0.02} />
+        </linearGradient></defs>
+        <CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="4 4" />
+        <XAxis dataKey="date" tickLine={false} tick={{ fill: "#475569", fontSize: 12 }}
+          tickFormatter={displayDate} minTickGap={24} />
+        <YAxis unit=" cm³" width={75} tickLine={false} axisLine={false} tick={{ fill: "#475569", fontSize: 12 }} />
+        <Tooltip labelFormatter={(label) => displayDate(String(label))} />
+        <Area type="linear" dataKey="volume_cm3" fill="url(#volume-fill)" stroke="none"
+          legendType="none" tooltipType="none" isAnimationActive={false} />
+        <Line type="linear" dataKey="volume_cm3" name="Volume (cm³)" stroke="#1e5aa8" strokeWidth={2.5}
+          dot={{ r: 4, stroke: "#1e5aa8", fill: "#ffffff", strokeWidth: 2 }} isAnimationActive={false} />
+      </ComposedChart>
+    </ResponsiveContainer>
+  </div>
+}
+
+function DoctorEvolution({ series, openReports }: { series: Evolution | null; openReports: () => void }) {
+  const measurements = series?.measurements ?? []
+  const latest = measurements.at(-1)
+  return <>
+    <PageHeading title="Évolution volumique observée" description="Suivi longitudinal des volumes mesurés"
+      actions={<Button variant="outline" onClick={openReports}><Icon name="description" />Comptes-rendus</Button>} />
+    {series?.mixed_model_versions && <ModelVersionWarning />}
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div><CardTitle className="text-lg">Courbe d’évolution du volume tumoral</CardTitle>
+            <p className="mt-2 text-sm text-muted-foreground">Mesures observées en cm³</p></div>
+          {latest && <div className="rounded-lg border bg-secondary px-4 py-2">
+            <p className="text-xs text-muted-foreground">Dernier volume</p>
+            <p className="font-mono text-xl font-bold text-primary">{format.format(latest.volume_cm3)} cm³</p>
+          </div>}
+        </div>
+      </CardHeader>
+      <CardContent>{!series ? <ScreenState loading>Chargement de l’évolution…</ScreenState> :
+        measurements.length ? <VolumeChart series={series} /> : <ScreenState>Aucune mesure.</ScreenState>}</CardContent>
+    </Card>
+    <Card className="gap-0 py-0">
+      <CardHeader className="border-b p-5"><CardTitle>Tableau des variations volumiques</CardTitle></CardHeader>
+      <Table><TableHeader><TableRow>{["Date de l’examen", "Volume (cm³)", "Variation (cm³)",
+        "Variation relative", "Version de segmentation"].map((key) => <TableHead key={key}>{key}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>{measurements.map((point, index) => {
+          const previous = measurements[index - 1]
+          const comparable = previous && previous.date !== point.date &&
+            previous.segmentation_model_version === point.segmentation_model_version
+          const delta = comparable ? point.volume_cm3 - previous.volume_cm3 : null
+          const relative = delta !== null && previous.volume_cm3 > 0 ? 100 * delta / previous.volume_cm3 : null
+          return <TableRow key={index}>
+            <TableCell className="font-semibold">{displayDate(point.date)}</TableCell>
+            <TableCell className="font-mono">{format.format(point.volume_cm3)}</TableCell>
+            <TableCell className="font-mono">{delta === null ? "—" : format.format(delta)}</TableCell>
+            <TableCell className="font-mono">{relative === null ? "—" : `${format.format(relative)} %`}</TableCell>
+            <TableCell className="font-mono text-xs">{point.segmentation_model_version}</TableCell>
+          </TableRow>
+        })}</TableBody>
+      </Table>
+      {!measurements.length && <div className="p-4"><ScreenState>{series ? "Aucune variation calculable." : "Chargement des mesures…"}</ScreenState></div>}
+    </Card>
+    <ScreenState icon="compare">Comparaison anatomique synchronisée indisponible.</ScreenState>
+  </>
 }
 
 function ResultPanel({ result }: { result: Result }) {
