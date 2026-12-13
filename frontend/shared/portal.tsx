@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState, type FormEvent } from "react"
-import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { Alert, AlertDescription } from "./ui/alert"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
@@ -412,7 +412,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         </>}
       </>}
       {section === "Évolution" && (doctor ?
-        <DoctorEvolution series={evolution} openReports={() => go("Rapports")} /> : <EvolutionPanel series={evolution} />)}
+        <DoctorEvolution series={evolution} openReports={() => go("Rapports")} /> : <PatientEvolution series={evolution} />)}
       {patient && section === "Rapports" && (doctor ? <DoctorReports patient={patient.id}
         exams={exams} initialExam={exam?.id} showError={showError} /> :
         <PatientReports reports={patientReports} initialExam={exam?.id} />)}
@@ -1042,23 +1042,40 @@ function ResultPanel({ result }: { result: Result }) {
   </section>
 }
 
-function EvolutionPanel({ series }: { series: Evolution | null }) {
-  return <Card>
-    <CardHeader><CardTitle>Évolution du volume tumoral</CardTitle></CardHeader>
-    <CardContent className="space-y-4">
-      {series?.mixed_model_versions && <ModelVersionWarning />}
-      {!series && <p role="status">Chargement de l’évolution…</p>}
-      {series && (series.measurements.length === 0 ? <p>Aucune mesure.</p> :
-        <div className="h-64 w-full" aria-label="Évolution du volume tumoral en cm³">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={series.measurements}>
-              <XAxis dataKey="date" />
-              <YAxis unit=" cm³" width={85} />
-              <Tooltip />
-              <Line dataKey="volume_cm3" name="Volume (cm³)" stroke="currentColor" />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>)}
-    </CardContent>
-  </Card>
+function PatientEvolution({ series }: { series: Evolution | null }) {
+  const latest = series?.measurements.at(-1)
+  return <>
+    <PageHeading title="Évolution de la taille au fil du temps"
+      description="Les volumes mesurés lors de vos examens d’IRM." />
+    <Alert className="border-primary/20 bg-secondary">
+      <Icon name="medical_information" className="text-primary" />
+      <AlertDescription><strong className="text-primary">Comprendre vos mesures.</strong>
+        Votre médecin peut vous expliquer ce que les variations signifient pour votre suivi.
+      </AlertDescription>
+    </Alert>
+    {series?.mixed_model_versions && <ModelVersionWarning />}
+    <div className="grid grid-cols-[minmax(0,1fr)_280px] items-start gap-5">
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Graphique de votre volume tumoral</CardTitle>
+          <p className="text-sm text-muted-foreground">Volume en centimètres cubes (cm³)</p></CardHeader>
+        <CardContent>{!series ? <ScreenState loading>Chargement de l’évolution…</ScreenState> :
+          series.measurements.length ? <VolumeChart series={series} /> : <ScreenState>Aucune mesure disponible.</ScreenState>}</CardContent>
+      </Card>
+      <div className="space-y-4">
+        <Card className="gap-3 border-primary/15 bg-secondary">
+          <CardHeader><CardTitle>Dernier volume mesuré</CardTitle></CardHeader>
+          <CardContent>{latest ? <>
+            <p className="font-mono text-2xl font-bold text-primary">{format.format(latest.volume_cm3)} cm³</p>
+            <p className="mt-1 text-sm text-muted-foreground">{displayDate(latest.date)}</p>
+          </> : <p className="text-muted-foreground">{series ? "Aucune mesure" : "Chargement…"}</p>}</CardContent>
+        </Card>
+        <Card className="gap-3"><CardHeader><CardTitle>Lire la courbe</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm text-muted-foreground">
+            <p>Chaque point indique le volume mesuré à la date de l’examen.</p>
+            <p>Survolez un point pour lire sa valeur.</p>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  </>
 }

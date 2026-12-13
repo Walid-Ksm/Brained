@@ -10,3 +10,4 @@
 - P2 — Scanner details, facility and clinical exam titles are unavailable. Cards show the exam date and a report indicator when publication is present.
 - P3 — Patient access to MRI volumes and masks is unavailable. An explicit viewer state accompanies measurements from the published report only.
 - P4 — Signed PDFs and narrative summaries are unavailable. The patient can read the published structured report in the portal.
+- P5 — The API supplies observed volumes. The graph explains how to read them and omits clinical trend labels, forecasts and recommendations.
