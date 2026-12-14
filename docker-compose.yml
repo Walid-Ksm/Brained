@@ -14,6 +14,25 @@ x-java-health: &java-health
   retries: 24
 
 services:
+  qdrant:
+    profiles: [rag]
+    image: qdrant/qdrant:v1.15.5
+    ports: ["127.0.0.1:6333:6333"]
+    volumes: [qdrant-data:/qdrant/storage]
+  ollama:
+    profiles: [rag]
+    image: ollama/ollama:0.13.3
+    volumes: [ollama-data:/root/.ollama]
+  rag:
+    profiles: [rag]
+    build:
+      context: .
+      dockerfile: ai/rag-service/Dockerfile
+    environment:
+      <<: *oidc
+      RAG_OLLAMA_URL: ${RAG_OLLAMA_URL:-http://ollama:11434}
+      RAG_QDRANT_URL: http://qdrant:6333
+    depends_on: [ollama, qdrant]
   mock-api:
     build:
       context: .
@@ -184,6 +203,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-}
       WORKER_CLIENT_SECRET: ${WORKER_CLIENT_SECRET:-}
       CLASSIFICATION_URL: ${CLASSIFICATION_URL:-}
+      RAG_URL: ${RAG_URL:-}
       WORKER_STALE_SECONDS: ${WORKER_STALE_SECONDS:-600}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
     depends_on:
@@ -231,6 +251,8 @@ services:
     depends_on: [keycloak, patient, imaging, analysis, dashboard]
 
 volumes:
+  qdrant-data:
+  ollama-data:
   keycloak-data:
   minio-data:
   patient-db:

@@ -1,0 +1,50 @@
+[
+  {
+    "chunk_id": "glioma",
+    "title": "NCI Dictionary of Cancer Terms — Glioma",
+    "reference": "https://www.cancer.gov/publications/dictionaries/cancer-terms/def/glioma",
+    "passage": "Un gliome est une tumeur issue des cellules gliales du système nerveux central.",
+    "anchors": ["gliome", "cellules gliales", "origine gliale"],
+    "scope": ["qu est ce", "definition", "definir", "origine", "provient", "designe", "cellules gliales"]
+  },
+  {
+    "chunk_id": "oligodendroglioma",
+    "title": "NCI Dictionary of Cancer Terms — Oligodendroglioma",
+    "reference": "https://www.cancer.gov/publications/dictionaries/cancer-terms/def/oligodendroglioma",
+    "passage": "Un oligodendrogliome prend naissance dans des cellules appelées oligodendrocytes.",
+    "anchors": ["oligodendrogliome", "oligodendrocytes"],
+    "scope": ["qu est ce", "definition", "definir", "origine", "provient", "designe", "oligodendrocytes"]
+  },
+  {
+    "chunk_id": "regions",
+    "title": "Antonelli et al. — The Medical Segmentation Decathlon",
+    "reference": "https://doi.org/10.1038/s41467-022-30695-9",
+    "passage": "Les annotations cérébrales du Decathlon distinguent l’œdème, la tumeur non rehaussée et la tumeur rehaussée.",
+    "anchors": ["decathlon", "msd", "regions", "rehaussee", "oedeme"],
+    "scope": ["regions", "zones", "annotations", "etiquettes", "labels", "distingue", "composantes"]
+  },
+  {
+    "chunk_id": "dice",
+    "title": "Antonelli et al. — The Medical Segmentation Decathlon",
+    "reference": "https://doi.org/10.1038/s41467-022-30695-9",
+    "passage": "Le coefficient de Dice mesure le recouvrement entre deux masques de segmentation.",
+    "anchors": ["dice", "recouvrement", "chevauchement"],
+    "scope": ["mesure", "compare", "coefficient", "score", "recouvrement", "chevauchement"]
+  },
+  {
+    "chunk_id": "volume",
+    "title": "Suter et al. — Evaluating automated longitudinal tumor measurements",
+    "reference": "https://doi.org/10.3389/fradi.2023.1211859",
+    "passage": "La mesure volumétrique repose sur le volume segmenté, tandis qu’une mesure bidimensionnelle utilise des diamètres sur une coupe.",
+    "anchors": ["volume", "volumetrique", "volumetrie", "diametres", "bidimensionnelle"],
+    "scope": ["diametres", "coupe", "bidimensionnelle", "segmentee", "difference", "compare"]
+  },
+  {
+    "chunk_id": "response",
+    "title": "Suter et al. — Evaluating automated longitudinal tumor measurements",
+    "reference": "https://doi.org/10.3389/fradi.2023.1211859",
+    "passage": "Les mesures successives du volume sur les IRM de suivi ont été étudiées comme indicateur de réponse radiologique.",
+    "anchors": ["reponse", "suivi", "longitudinal", "successives"],
+    "scope": ["volume", "mesures", "radiologique", "longitudinal", "successives"]
+  }
+]

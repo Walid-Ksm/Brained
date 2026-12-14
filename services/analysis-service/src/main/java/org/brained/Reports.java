@@ -1,8 +1,11 @@
 package org.brained;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.*;
 import java.util.*;
 import org.brained.common.Api;
@@ -22,15 +25,20 @@ class Reports {
     private final ObjectMapper json;
     private final PlatformClient patients;
     private final PlatformClient dashboard;
+    private final PlatformClient rag;
+    private final AnalysisWorker worker;
 
-    Reports(AnalysisJobs jobs, JdbcClient database, ObjectMapper json,
+    Reports(AnalysisJobs jobs, JdbcClient database, ObjectMapper json, AnalysisWorker worker,
             @Value("${PATIENT_URL:http://patient:8080}") String patients,
-            @Value("${DASHBOARD_URL:http://dashboard:8080}") String dashboard) {
+            @Value("${DASHBOARD_URL:http://dashboard:8080}") String dashboard,
+            @Value("${RAG_URL:}") String rag) {
         this.jobs = jobs;
         this.database = database;
         this.json = json;
         this.patients = new PlatformClient(patients, Duration.ofSeconds(10));
         this.dashboard = new PlatformClient(dashboard, Duration.ofSeconds(10));
+        this.rag = rag.isBlank() ? null : new PlatformClient(rag, Duration.ofSeconds(40));
+        this.worker = worker;
     }
 
     record Measurement(LocalDate date, double volumeCm3, String segmentationModelVersion) {}
@@ -40,18 +48,21 @@ class Reports {
                    Map<?, ?> modelInfo, List<Measurement> previousMeasurements, boolean mixedModelVersions) {}
 
     record Report(String id, String analysisId, String status, Content deterministicContent,
-                  String narrative, List<?> sources) {}
+                  String narrative, List<?> sources,
+                  @JsonInclude(JsonInclude.Include.NON_NULL) String narrativeRevision) {}
+    record Narrative(String narrative, List<?> sources) {}
+    record Candidate(String revision, Narrative content) {}
+    record Publish(String narrativeRevision) {}
 
     @GetMapping("/reports")
     List<Report> publishedReports(@AuthenticationPrincipal Jwt caller, @RequestParam("patient_ref") String patient) {
         checkPatient(caller, patient);
         return database.sql("""
-            select p.analysis_id, p.deterministic_content
+            select p.analysis_id, p.deterministic_content, p.narrative, p.narrative_sources
             from published_report p join analysis a on a.id=p.analysis_id
             where a.patient_ref=:patient
             order by a.exam_date desc, p.published_at desc
-            """).param("patient", patient).query((row, index) ->
-                report(row.getString("analysis_id"), "PUBLISHED", decode(row.getString("deterministic_content"))))
+            """).param("patient", patient).query((row, index) -> publishedReport(row))
             .list();
     }
 
@@ -62,13 +73,47 @@ class Reports {
         checkPatient(caller, analysis.patient());
         return published(id).orElseGet(() -> {
             if (!Api.doctor(caller) || !"COMPLETED".equals(analysis.view().processingStatus())) throw Api.missing();
-            return report(id, "DRAFT", draft(caller, analysis));
+            return report(id, "DRAFT", draft(caller, analysis), candidate(id).orElse(null));
         });
+    }
+
+    @PostMapping("/{id}/report/narrative")
+    Report generate(@AuthenticationPrincipal Jwt caller, @PathVariable String id) {
+        Api.require(Api.doctor(caller));
+        var analysis = jobs.get(id);
+        checkPatient(caller, analysis.patient());
+        if (!"COMPLETED".equals(analysis.view().processingStatus()) || published(id).isPresent())
+            throw AnalysisJobs.invalid("Narratives can be generated only for completed, unpublished reports.");
+        Candidate proposed = null;
+        if (rag != null) {
+            try {
+                var reply = rag.client().post().uri("/api/v1/narratives")
+                    .headers(headers -> headers.setBearerAuth(worker.token()))
+                    .body(Map.of("question", "Comment les mesures de volume sont-elles utilisées pour le suivi radiologique ?"))
+                    .retrieve().body(Narrative.class);
+                if (reply != null && reply.narrative != null && reply.sources != null)
+                    proposed = new Candidate(Api.id(), reply);
+            } catch (RuntimeException error) {
+                org.slf4j.LoggerFactory.getLogger(Reports.class).warn("Narrative generation unavailable for analysis {}", id);
+            }
+        }
+        if (proposed != null) {
+            database.sql("""
+                insert into report_narrative_draft(analysis_id,revision,narrative,sources)
+                values(:id,:revision,:narrative,cast(:sources as jsonb))
+                on conflict(analysis_id) do update
+                set revision=excluded.revision,narrative=excluded.narrative,sources=excluded.sources
+                """).param("id", id).param("revision", proposed.revision)
+                .param("narrative", proposed.content.narrative).param("sources", jobs.encode(proposed.content.sources))
+                .update();
+        }
+        return report(id, "DRAFT", draft(caller, analysis), proposed);
     }
 
     @PostMapping("/{id}/report")
     @Transactional
     public Report publish(@AuthenticationPrincipal Jwt caller, @PathVariable String id,
+                          @RequestBody(required = false) Publish approval,
                           @RequestHeader(value = "X-Correlation-ID", required = false) String correlation) {
         Api.require(Api.doctor(caller));
         var analysis = jobs.get(id);
@@ -79,11 +124,18 @@ class Reports {
         }
         var existing = published(id);
         if (existing.isPresent()) return existing.get();
+        var narrative = approval == null || approval.narrativeRevision == null ? null : candidate(id)
+            .filter(item -> item.revision.equals(approval.narrativeRevision))
+            .orElseThrow(() -> AnalysisJobs.invalid("The narrative has changed. Reload and review it before publishing."))
+            .content;
 
         int inserted = database.sql("""
-            insert into published_report(analysis_id,deterministic_content)
-            values(:id,cast(:content as jsonb)) on conflict(analysis_id) do nothing
-            """).param("id", id).param("content", jobs.encode(draft(caller, analysis))).update();
+            insert into published_report(analysis_id,deterministic_content,narrative,narrative_sources)
+            values(:id,cast(:content as jsonb),:narrative,cast(:sources as jsonb))
+            on conflict(analysis_id) do nothing
+            """).param("id", id).param("content", jobs.encode(draft(caller, analysis)))
+            .param("narrative", narrative == null ? null : narrative.narrative)
+            .param("sources", jobs.encode(narrative == null ? List.of() : narrative.sources)).update();
         if (inserted == 1) {
             jobs.audit(caller.getSubject(), "REPORT_PUBLISHED", id, "SUCCESS",
                 correlation == null ? Api.id() : correlation);
@@ -97,9 +149,27 @@ class Reports {
     }
 
     private Optional<Report> published(String id) {
-        return database.sql("select deterministic_content from published_report where analysis_id=:id")
-            .param("id", id).query(String.class).optional()
-            .map(content -> report(id, "PUBLISHED", decode(content)));
+        return database.sql("select analysis_id,deterministic_content,narrative,narrative_sources from published_report where analysis_id=:id")
+            .param("id", id).query((row, index) -> publishedReport(row)).optional();
+    }
+
+    private Optional<Candidate> candidate(String id) {
+        return database.sql("select revision,narrative,sources from report_narrative_draft where analysis_id=:id")
+            .param("id", id).query((row, index) -> new Candidate(row.getString("revision"),
+                new Narrative(row.getString("narrative"), sources(row.getString("sources"))))).optional();
+    }
+
+    private List<?> sources(String value) {
+        try {
+            return json.readValue(value, List.class);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Invalid narrative citations", exception);
+        }
+    }
+
+    private Report publishedReport(ResultSet row) throws SQLException {
+        return report(row.getString("analysis_id"), "PUBLISHED", decode(row.getString("deterministic_content")),
+            new Candidate(null, new Narrative(row.getString("narrative"), sources(row.getString("narrative_sources")))));
     }
 
     private Content draft(Jwt caller, AnalysisJobs.Row analysis) {
@@ -131,8 +201,9 @@ class Reports {
         }
     }
 
-    private static Report report(String analysis, String status, Content content) {
+    private static Report report(String analysis, String status, Content content, Candidate candidate) {
         String reportId = UUID.nameUUIDFromBytes(("report:" + analysis).getBytes(StandardCharsets.UTF_8)).toString();
-        return new Report(reportId, analysis, status, content, null, List.of());
+        return new Report(reportId, analysis, status, content, candidate == null ? null : candidate.content.narrative,
+            candidate == null ? List.of() : candidate.content.sources, candidate == null ? null : candidate.revision);
     }
 }

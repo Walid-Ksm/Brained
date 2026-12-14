@@ -39,6 +39,9 @@ type Report = {
   id: string
   analysis_id: string
   status: "DRAFT" | "PUBLISHED"
+  narrative?: string | null
+  narrative_revision?: string
+  sources?: { chunk_id: string; title: string; reference: string; passage: string }[]
   deterministic_content: Omit<Result, "classification"> & {
     exam_ref: string
     exam_date: string
@@ -761,6 +764,8 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
   const [published, setPublished] = useState<Report[] | null>(null)
   const [missing, setMissing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [reviewedNarrative, setReviewedNarrative] = useState<string>()
+  const [narrativeUnavailable, setNarrativeUnavailable] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -775,6 +780,7 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
     let active = true
     setMissing(false)
     setReport(null)
+    setNarrativeUnavailable(false)
     api<Analysis>(`analyses?exam_id=${encodeURIComponent(selected)}`)
       .then((analysis) => api<Report>(`analyses/${analysis.id}/report`))
       .then((draft) => { if (active) setReport(draft) })
@@ -789,7 +795,8 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
   async function publish(draft: Report) {
     setBusy(true)
     try {
-      const saved = await api<Report>(`analyses/${draft.analysis_id}/report`, json({}))
+      const revision = draft.narrative_revision === reviewedNarrative ? reviewedNarrative : undefined
+      const saved = await api<Report>(`analyses/${draft.analysis_id}/report`, json({ narrative_revision: revision }))
       setReport(saved)
       setPublished((current) => [saved, ...(current ?? []).filter((entry) => entry.id !== saved.id)])
     } catch (failure) {
@@ -799,10 +806,30 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
     }
   }
 
+  async function generate(draft: Report) {
+    setBusy(true)
+    setReviewedNarrative(undefined)
+    setNarrativeUnavailable(false)
+    try {
+      const generated = await api<Report>(`analyses/${draft.analysis_id}/report/narrative`, json({}))
+      setReport(generated)
+      setNarrativeUnavailable(!generated.narrative)
+    } catch (failure) {
+      showError(failure)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <>
     <PageHeading title="Compte-rendu d’IRM cérébrale" description="Consulter le rapport de l’examen et le publier après relecture" actions={
-      report?.status === "DRAFT" ? <Button disabled={busy || report.deterministic_content.review_status !== "APPROVED"}
-        onClick={() => void publish(report)}><Icon name="send" />Publier le rapport</Button> : undefined} />
+      report?.status === "DRAFT" ? <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={busy} onClick={() => void generate(report)}>
+          <Icon name="auto_awesome" />Préparer l’explication
+        </Button>
+        <Button disabled={busy || report.deterministic_content.review_status !== "APPROVED"}
+          onClick={() => void publish(report)}><Icon name="send" />Publier le rapport</Button>
+      </div> : undefined} />
     <Card className="gap-0 py-0">
       <CardContent className="flex items-center justify-between gap-4 p-4">
         <label className="flex items-center gap-3">
@@ -833,6 +860,15 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
             {report.status === "DRAFT" && report.deterministic_content.review_status !== "APPROVED" &&
               <div className="mb-4"><ScreenState>Le rapport pourra être publié après approbation de l’analyse.</ScreenState></div>}
             <ReportContent report={report} />
+            {narrativeUnavailable && <p className="mt-4 text-sm text-muted-foreground" role="status">
+              Explication indisponible. Le rapport structuré reste disponible.
+            </p>}
+            {report.status === "DRAFT" && report.narrative_revision && (report.sources?.length ?? 0) > 0 &&
+              <label className="mt-4 flex gap-2 text-sm">
+                <input type="checkbox" disabled={busy} checked={reviewedNarrative === report.narrative_revision}
+                  onChange={(event) => setReviewedNarrative(event.target.checked ? report.narrative_revision : undefined)} />
+                J’ai relu cette explication et je souhaite la publier.
+              </label>}
           </CardContent>
         </Card>}
       </div>
@@ -922,6 +958,16 @@ function ReportContent({ report }: { report: Report }) {
         <TableCell>{measurement.segmentation_model_version}</TableCell>
       </TableRow>)}</TableBody>
     </Table> : <p>Aucune mesure précédente.</p>}
+    {report.narrative && <section className="space-y-2 border-t pt-3" aria-label="Explication et sources">
+      <h3 className="font-medium">{report.status === "DRAFT" ? "Explication proposée" : "Explication"}</h3>
+      <p>{report.narrative}</p>
+      {report.sources?.map((source) => <details key={source.chunk_id}>
+        <summary className="cursor-pointer text-sm text-primary">{source.chunk_id} · {source.title}</summary>
+        <p className="text-sm">{source.passage}</p>
+        <a href={source.reference} className="text-sm text-primary underline"
+          target="_blank" rel="noreferrer">Consulter la source</a>
+      </details>)}
+    </section>}
   </article>
 }
 

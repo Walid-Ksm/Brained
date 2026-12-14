@@ -58,3 +58,17 @@ The training script groups slices by `cjdata.PID` and reserves a stratified 20% 
 The standalone classifier uses preprocessing `cheng-t1ce-minmax-64-v1`, with per-slice min-max scaling and bilinear resizing to 64 × 64. The service selects the middle axial slice of the canonical T1CE NIfTI volume and runs inference on CPU. The dataset evaluates selected 2D images that contain tumors. Performance on the automatically selected middle slice of an uploaded volume remains unverified.
 
 The `cheng-t1ce-cnn` checkpoint (version `1.0.0`) was trained on CPU for 12 epochs with Adam, learning rate 0.001, batch size 64, seed 462 and cross-entropy loss. Its SHA-256 is `efd8bb5b8a1ccf788a7f2acb2070478e047fe6cf2c994570e5aa48e08d92c6c5`. The split contained 187 training and 46 held-out patients (2,504 and 560 slices). [Metrics](evidence/phase-6/metrics.csv) · [Confusion matrix](evidence/phase-6/confusion-matrix.png)
+## Local narrative models · Block B
+
+| Candidate | Licence and model page | Local Ollama weights | Language coverage |
+| --- | --- | --- | --- |
+| Qwen2.5 0.5B Instruct | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) | [398 MB, Q4_K_M](https://ollama.com/library/qwen2.5:0.5b-instruct) | French is among the publisher’s supported languages |
+| Qwen2.5 1.5B Instruct | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) | [986 MB, Q4_K_M](https://ollama.com/library/qwen2.5:1.5b-instruct) | French is among the publisher’s supported languages |
+| BGE-M3 | [MIT](https://huggingface.co/BAAI/bge-m3) | [1.2 GB, FP16](https://ollama.com/library/bge-m3:567m-fp16) | Multilingual retrieval, including French |
+| all-MiniLM-L6-v2 | [Apache-2.0](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | [46 MB](https://ollama.com/library/all-minilm:22m) | English candidate |
+
+The local pipeline defaults to Qwen2.5 0.5B and BGE-M3. It uses CPU inference, temperature zero, the indexed French paraphrases, and constrained citation selection. Application code inserts all report measurements.
+
+### Cheng classifier on Task01
+
+The deployed classifier chose the center axial T1CE slice automatically for each of the 48 fixed MSD holdout volumes. It predicted glioma for **17/48 (35.4%)**, meningioma for **31/48**, and pituitary tumor for **0/48**. This is external glioma recall for the automatic slice pipeline. All reference cases are gliomas, so the test supplies no estimate of specificity or three-class accuracy. [Case results and weights provenance](evidence/phase-7b/msd-classifier.csv)

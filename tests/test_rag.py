@@ -1,0 +1,27 @@
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+
+path = Path(__file__).resolve().parents[1] / "ai" / "rag-service" / "pipeline.py"
+spec = importlib.util.spec_from_file_location("brained_rag_pipeline", path)
+pipeline = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pipeline)
+
+
+def test_each_sentence_is_from_the_retrieved_corpus_and_has_a_citation():
+    narrative, sources = pipeline.compose(["response"], {"response"})
+    assert narrative == pipeline.CORPUS["response"]["passage"].rstrip(".") + " [response]."
+    assert sources[0]["reference"].startswith("https://doi.org/")
+
+
+@pytest.mark.parametrize("citations", [["dice"], ["invented"], ["response", "response"], "response", []])
+def test_rejects_invalid_or_unsupported_citations(citations):
+    with pytest.raises(ValueError):
+        pipeline.compose(citations, {"response"})
+
+
+def test_unanswered_question_abstains_without_using_a_model_or_index():
+    result = pipeline.Pipeline().draft("Quelle dose de chimiothérapie faut-il pour un gliome ?")
+    assert result == (pipeline.ABSTENTION, [], [])

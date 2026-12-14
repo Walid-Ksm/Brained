@@ -163,3 +163,15 @@ New analyses use the independent T1CE classifier when `CLASSIFICATION_URL` is se
 After rebuilding and starting the analysis service, open a completed analysis in the doctor portal and select **Ouvrir le rapport**. Approve the analysis in **Examens** before selecting **Publier le rapport**. The patient can open the published report under **Rapports**. The report keeps the measurements, model versions, and review status captured at publication.
 
 Run `python -m tests.phase7a_e2e` against local Compose to verify draft access, approval, publication, patient ownership, and the audit event using a synthetic exam.
+
+### Enable local report explanations
+
+```powershell
+$env:RAG_URL='http://rag:8103'
+mvn.cmd -f services/pom.xml -pl analysis-service -am package
+docker compose --profile phase4 --profile rag up -d --build gateway rag
+docker compose exec ollama ollama pull qwen2.5:0.5b-instruct
+docker compose exec ollama ollama pull bge-m3:567m-fp16
+```
+
+In a completed doctor report, select **Préparer l’explication** and review the cited text before selecting it for publication. When retrieval or generation fails, the structured report can still be published.

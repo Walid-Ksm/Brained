@@ -82,7 +82,7 @@ class AnalysisWorker {
         });
     }
 
-    private String token() {
+    String token() {
         var form = new LinkedMultiValueMap<String, String>();
         form.add("grant_type", "client_credentials");
         form.add("client_id", "analysis-worker");
