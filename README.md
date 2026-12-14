@@ -175,3 +175,7 @@ docker compose exec ollama ollama pull bge-m3:567m-fp16
 ```
 
 In a completed doctor report, select **Préparer l’explication** and review the cited text before selecting it for publication. When retrieval or generation fails, the structured report can still be published.
+
+### Load the LUMIERE demonstration series
+
+With the local Compose stack running, use `python -m ai.evaluation.lumiere --publish`. Sign in as `doctor-a`, open `patient-lumiere-demo` and choose **Évolution**. The importer requests only three released automated volume records and the ZIP directory. If your network blocks byte ranges, download the [official archive](https://doi.org/10.6084/m9.figshare.21249516.v1) to `data/` and pass `--archive data/Imaging-v202211.zip`.

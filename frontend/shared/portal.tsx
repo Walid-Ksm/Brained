@@ -415,7 +415,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         </>}
       </>}
       {section === "Évolution" && (doctor ?
-        <DoctorEvolution series={evolution} openReports={() => go("Rapports")} /> : <PatientEvolution series={evolution} />)}
+        <DoctorEvolution series={evolution} lumiere={patient?.id === "patient-lumiere-demo"}
+          openReports={() => go("Rapports")} /> : <PatientEvolution series={evolution} />)}
       {patient && section === "Rapports" && (doctor ? <DoctorReports patient={patient.id}
         exams={exams} initialExam={exam?.id} showError={showError} /> :
         <PatientReports reports={patientReports} initialExam={exam?.id} />)}
@@ -1000,12 +1001,19 @@ function VolumeChart({ series }: { series: Evolution }) {
   </div>
 }
 
-function DoctorEvolution({ series, openReports }: { series: Evolution | null; openReports: () => void }) {
+function DoctorEvolution({ series, lumiere, openReports }: {
+  series: Evolution | null; lumiere: boolean; openReports: () => void
+}) {
   const measurements = series?.measurements ?? []
   const latest = measurements.at(-1)
   return <>
     <PageHeading title="Évolution volumique observée" description="Suivi longitudinal des volumes mesurés"
-      actions={<Button variant="outline" onClick={openReports}><Icon name="description" />Comptes-rendus</Button>} />
+      actions={lumiere ? undefined :
+        <Button variant="outline" onClick={openReports}><Icon name="description" />Comptes-rendus</Button>} />
+    {lumiere && <Alert><Icon name="info" /><AlertDescription>
+      Démonstration LUMIERE. Les volumes proviennent des segmentations automatiques DeepBraTumIA.
+      Les dates représentent les semaines de suivi à partir d’une origine de démonstration.
+    </AlertDescription></Alert>}
     {series?.mixed_model_versions && <ModelVersionWarning />}
     <Card>
       <CardHeader>
