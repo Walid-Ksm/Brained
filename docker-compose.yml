@@ -85,16 +85,21 @@ services:
     build:
       context: .
       dockerfile: ai/segmentation-service/Dockerfile
+      args:
+        INSTALL_NNUNET: ${INSTALL_NNUNET:-false}
     environment:
       <<: *oidc
       SEG_DEVICE: cpu
+      SEG_BACKEND: ${SEG_BACKEND:-monai}
+      SEG_NNUNET_SHA256: ${SEG_NNUNET_SHA256:-}
+      SEG_NNUNET_CONFIG: ${SEG_NNUNET_CONFIG:-3d_fullres}
       SEG_S3_ENDPOINT: http://minio:9000
       SEG_S3_BUCKET: brained
       AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-brained-local}
       AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-}
       AWS_DEFAULT_REGION: us-east-1
       OMP_NUM_THREADS: "4"
-    volumes: [./data/models:/app/data/models:ro]
+    volumes: [./data/models:/app/data/models:ro, ./data/weights:/app/data/weights:ro]
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8101/api/v1/health', timeout=2).close()"]
       interval: 5s

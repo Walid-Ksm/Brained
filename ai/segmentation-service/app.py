@@ -37,7 +37,14 @@ def create_app(segmenter: Segmenter | None = None, output_dir: Path | None = Non
     if segmenter is None:
         raw_roi = os.getenv("SEG_ROI")
         roi = tuple(map(int, raw_roi.split(","))) if raw_roi else DEFAULT_ROI
-        segmenter = Segmenter(InferenceConfig(os.getenv("SEG_DEVICE", "cpu"), roi))
+        backend = os.getenv("SEG_BACKEND", "monai")
+        if backend == "nnunet":
+            from ai.nnunet_backend import NNUNetSegmenter
+            segmenter = NNUNetSegmenter.from_environment()
+        elif backend == "monai":
+            segmenter = Segmenter(InferenceConfig(os.getenv("SEG_DEVICE", "cpu"), roi))
+        else:
+            raise ValueError("SEG_BACKEND must be monai or nnunet.")
     output_dir = output_dir or Path(os.getenv("SEG_OUTPUT_DIR", "data/phase-3/masks"))
     s3_endpoint = os.getenv("SEG_S3_ENDPOINT")
     s3_bucket = os.getenv("SEG_S3_BUCKET")

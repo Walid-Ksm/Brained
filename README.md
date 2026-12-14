@@ -179,3 +179,19 @@ In a completed doctor report, select **Préparer l’explication** and review th
 ### Load the LUMIERE demonstration series
 
 With the local Compose stack running, use `python -m ai.evaluation.lumiere --publish`. Sign in as `doctor-a`, open `patient-lumiere-demo` and choose **Évolution**. The importer requests only three released automated volume records and the ZIP directory. If your network blocks byte ranges, download the [official archive](https://doi.org/10.6084/m9.figshare.21249516.v1) to `data/` and pass `--archive data/Imaging-v202211.zip`.
+
+### Use trained nnU-Net weights
+
+Save the notebook export as `data/weights/nnunet.zip`. In PowerShell, set these variables using the checksum printed by the notebook and the trained configuration:
+
+```powershell
+$env:SEG_NNUNET_SHA256='<printed SHA-256>'
+$env:SEG_NNUNET_CONFIG='3d_fullres'
+$env:SEG_BACKEND='nnunet'
+$env:INSTALL_NNUNET='true'
+docker compose --profile phase4 up -d --build segmentation
+python -m pip install nnunetv2==2.6.4
+python -m ai.evaluation.compare_nnunet
+```
+
+The comparison also needs the pinned MONAI bundle and local MSD test inputs under `data/`. It writes 48 cases × 3 regions × 2 models to `docs/evidence/phase-3/nnunet-comparison/comparison.csv` and a Dice figure. Both comparison runs use CPU.
