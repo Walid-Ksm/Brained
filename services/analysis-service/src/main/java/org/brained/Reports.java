@@ -148,7 +148,7 @@ class Reports {
         patients.get("/api/v1/patients/{id}", caller, patient);
     }
 
-    private Optional<Report> published(String id) {
+    Optional<Report> published(String id) {
         return database.sql("select analysis_id,deterministic_content,narrative,narrative_sources from published_report where analysis_id=:id")
             .param("id", id).query((row, index) -> publishedReport(row)).optional();
     }

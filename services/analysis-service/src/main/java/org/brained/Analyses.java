@@ -17,10 +17,13 @@ class Analyses {
     private final PlatformClient imaging;
     private final PlatformClient patients;
     private final AnalysisWorker worker;
-    Analyses(AnalysisJobs jobs, AnalysisWorker worker, @Value("${IMAGING_URL:http://imaging:8080}") String imaging,
+    private final Reports reports;
+    Analyses(AnalysisJobs jobs, AnalysisWorker worker, Reports reports,
+             @Value("${IMAGING_URL:http://imaging:8080}") String imaging,
              @Value("${PATIENT_URL:http://patient:8080}") String patient) {
         this.jobs = jobs;
         this.worker = worker;
+        this.reports = reports;
         this.imaging = new PlatformClient(imaging, Duration.ofSeconds(10));
         this.patients = new PlatformClient(patient, Duration.ofSeconds(10));
     }
@@ -56,7 +59,9 @@ class Analyses {
     @GetMapping(value = "/api/v1/analyses/{id}/mask.nii.gz", produces = "application/octet-stream")
     org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody mask(
             @AuthenticationPrincipal Jwt caller, @PathVariable String id) {
-        requireDoctor(caller, id);
+        Api.require(Api.doctor(caller) || Api.patient(caller));
+        patients.get("/api/v1/patients/{id}", caller, jobs.get(id).patient());
+        if (!Api.doctor(caller) && reports.published(id).isEmpty()) throw Api.missing();
         var stream = worker.openMask(jobs.mask(id));
         return response -> { try (stream) { stream.transferTo(response); } };
     }

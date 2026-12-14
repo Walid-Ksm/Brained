@@ -28,14 +28,17 @@ class Exams {
     private final TransactionTemplate transaction;
     private final ObjectMapper json;
     private final PlatformClient patients;
+    private final PlatformClient analyses;
     private final ExamStorage objects;
     Exams(JdbcClient db, TransactionTemplate transaction, ObjectMapper json, ExamStorage objects,
-          @Value("${PATIENT_URL:http://patient:8080}") String patient) {
+          @Value("${PATIENT_URL:http://patient:8080}") String patient,
+          @Value("${ANALYSIS_URL:http://analysis:8080}") String analysis) {
         this.db = db;
         this.transaction = transaction;
         this.json = json;
         this.objects = objects;
         patients = new PlatformClient(patient, Duration.ofSeconds(10));
+        analyses = new PlatformClient(analysis, Duration.ofSeconds(10));
     }
 
     @PostMapping(consumes = "multipart/form-data")
@@ -112,9 +115,17 @@ class Exams {
 
     @GetMapping(value = "/{id}/flair.nii.gz", produces = "application/octet-stream")
     org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody flair(
-            @AuthenticationPrincipal Jwt caller, @PathVariable String id) {
-        Api.require(Api.doctor(caller));
-        String key = one(caller, id).sequences().stream().filter(item -> item.sequenceType().equals("FLAIR"))
+            @AuthenticationPrincipal Jwt caller, @PathVariable String id,
+            @RequestParam(value = "analysis_id", required = false) String analysisId) {
+        var exam = one(caller, id);
+        if (!Api.doctor(caller)) {
+            Api.require(analysisId != null && !analysisId.isBlank());
+            var report = analyses.get("/api/v1/analyses/{id}/report", caller, analysisId);
+            Api.require("PUBLISHED".equals(report.get("status"))
+                && report.get("deterministic_content") instanceof Map<?, ?> content
+                && exam.id().equals(content.get("exam_ref")));
+        }
+        String key = exam.sequences().stream().filter(item -> item.sequenceType().equals("FLAIR"))
             .findFirst().orElseThrow(Api::missing).storageKey();
         var stream = objects.open(key);
         return response -> { try (stream) { stream.transferTo(response); } };
