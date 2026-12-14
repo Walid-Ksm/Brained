@@ -1,0 +1,44 @@
+# Evidence index
+
+- [phase-0-closure.md](phase-0-closure.md) · Mock contract closure and verification.
+- [phase-0.md](phase-0.md) · Initial mock API contract evidence.
+- [phase-1.md](phase-1.md) · Task01 geometry, measures and feasibility verification.
+- [phase-3/evaluation-per-case.csv](phase-3/evaluation-per-case.csv) · Per-case MONAI smoke metrics.
+- [phase-3/evaluation-summary.csv](phase-3/evaluation-summary.csv) · Aggregated MONAI smoke metrics.
+- [phase-3/evaluation.md](phase-3/evaluation.md) · Smoke-run procedure and limitations.
+- [phase-3/inference.md](phase-3/inference.md) · CPU and GPU feasibility timings and peak memory.
+- [phase-3/verification.md](phase-3/verification.md) · Segmentation and notebook verification record.
+- [phase-3b/aws-task01.md](phase-3b/aws-task01.md) · Official AWS Task01 access and notebook provenance.
+- [phase-3b/bundle-matched-roi-comparison.csv](phase-3b/bundle-matched-roi-comparison.csv) · Official versus service overlap at matched ROI.
+- [phase-3b/bundle-matched-roi-fixed-kernels-comparison.csv](phase-3b/bundle-matched-roi-fixed-kernels-comparison.csv) · Matched ROI and fixed-kernel parity results.
+- [phase-3b/bundle-parity.md](phase-3b/bundle-parity.md) · Analysis of official bundle output differences.
+- [phase-3b/bundle-released-comparison.csv](phase-3b/bundle-released-comparison.csv) · Released-profile mask comparisons.
+- [phase-3b/bundle-service-settings-comparison.csv](phase-3b/bundle-service-settings-comparison.csv) · Official bundle with service inference settings.
+- [phase-3b/case-review.md](phase-3b/case-review.md) · Review of three low-Dice cases and local figure locations.
+- [phase-3b/dice-by-region.png](phase-3b/dice-by-region.png) · Dice distributions for the frozen MSD holdout.
+- [phase-3b/evaluation-per-case.csv](phase-3b/evaluation-per-case.csv) · Metrics per held-out case and region.
+- [phase-3b/evaluation-summary.csv](phase-3b/evaluation-summary.csv) · Summary scores for the 48-case holdout.
+- [phase-3b/evaluation.md](phase-3b/evaluation.md) · Holdout methodology, caveat and reproduction command.
+- [phase-3b/phase-0-audit.md](phase-3b/phase-0-audit.md) · Mock compatibility audit.
+- [phase-4-job-recovery.log](phase-4-job-recovery.log) · Live stuck-job recovery and retry evidence.
+- [phase-4-role-matrix.csv](phase-4-role-matrix.csv) · Measured gateway authorization outcomes.
+- [phase-4-stage-latency.log](phase-4-stage-latency.log) · Measured Compose segmentation stage latency.
+- [phase-5/doctor-upload.png](phase-5/doctor-upload.png) · Original doctor upload flow.
+- [phase-5/patient-evolution.png](phase-5/patient-evolution.png) · Original patient volume chart.
+- [phase-6/confusion-matrix.png](phase-6/confusion-matrix.png) · Cheng holdout classifier confusion matrix.
+- [phase-6/metrics.csv](phase-6/metrics.csv) · Cheng held-out accuracy, recall, macro F1 and calibration error.
+- [phase-7b/msd-classifier.csv](phase-7b/msd-classifier.csv) · Automatic-slice classifier predictions on 48 gliomas.
+- [phase-7b/rag-evaluation.csv](phase-7b/rag-evaluation.csv) · Two local candidates across 24 questions each.
+- [ui/connexion_s_curis_e_partag_e.png](ui/connexion_s_curis_e_partag_e.png) · Redesigned shared sign-in.
+- [ui/m_decin_dition_compte_rendu_d6.png](ui/m_decin_dition_compte_rendu_d6.png) · Redesigned doctor report screen.
+- [ui/m_decin_dossier_patient_d2.png](ui/m_decin_dossier_patient_d2.png) · Redesigned patient dossier for doctors.
+- [ui/m_decin_import_analyse_irm_d3.png](ui/m_decin_import_analyse_irm_d3.png) · Redesigned four-sequence upload.
+- [ui/m_decin_liste_des_patients_d1.png](ui/m_decin_liste_des_patients_d1.png) · Redesigned patient registry.
+- [ui/m_decin_visualiseur_irm_3_plans_d4.png](ui/m_decin_visualiseur_irm_3_plans_d4.png) · Redesigned doctor three-plane MRI viewer.
+- [ui/m_decin_volution_suivi_d5.png](ui/m_decin_volution_suivi_d5.png) · Redesigned doctor longitudinal chart.
+- [ui/patient_accueil_r_sum_p1.png](ui/patient_accueil_r_sum_p1.png) · Redesigned patient home.
+- [ui/patient_d_tail_examen_visualiseur_simplifi_p3.png](ui/patient_d_tail_examen_visualiseur_simplifi_p3.png) · Patient detail before the Block C viewer release.
+- [ui/patient_mes_comptes_rendus_p4.png](ui/patient_mes_comptes_rendus_p4.png) · Redesigned patient reports.
+- [ui/patient_mes_examens_irm_p2.png](ui/patient_mes_examens_irm_p2.png) · Redesigned patient exam history.
+- [ui/patient_mon_volution_explications_p5.png](ui/patient_mon_volution_explications_p5.png) · Redesigned patient evolution chart.
+- [viewer-poc.md](viewer-poc.md) · Viewer comparison and NiiVue selection.
