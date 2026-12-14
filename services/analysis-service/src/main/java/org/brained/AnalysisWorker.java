@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -134,14 +135,19 @@ class AnalysisWorker {
         } catch (Exception error) {
             String code = "SEGMENTATION_FAILED";
             if (error instanceof RestClientResponseException remote) {
-                var payload = remote.getResponseBodyAs(Map.class);
-                if (payload != null && payload.get("error") instanceof String value
-                    && Set.of("UNSUPPORTED_FORMAT", "GEOMETRY_MISMATCH", "INVALID_GEOMETRY", "MISSING_SEQUENCE").contains(value))
-                    code = value;
+                try {
+                    var payload = remote.getResponseBodyAs(Map.class);
+                    if (payload != null && payload.get("error") instanceof String value
+                        && Set.of("UNSUPPORTED_FORMAT", "GEOMETRY_MISMATCH", "INVALID_GEOMETRY", "MISSING_SEQUENCE").contains(value))
+                        code = value;
+                } catch (RuntimeException ignored) {
+                    // An unavailable upstream can return a non-JSON error body.
+                }
             }
             jobs.finish(row, null, null, null, null, code);
-            LOG.warn("stage=segmentation outcome={} analysis={} correlation={} latency_ms={}",
-                code, row.view().id(), row.correlation(), (System.nanoTime() - start) / 1_000_000);
+            LOG.warn("stage=segmentation outcome={} analysis={} correlation={} latency_ms={} cause={}",
+                code, row.view().id(), row.correlation(), (System.nanoTime() - start) / 1_000_000,
+                NestedExceptionUtils.getMostSpecificCause(error).getClass().getSimpleName());
         }
     }
 
