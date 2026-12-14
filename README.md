@@ -195,3 +195,10 @@ python -m ai.evaluation.compare_nnunet
 ```
 
 The comparison also needs the pinned MONAI bundle and local MSD test inputs under `data/`. It writes 48 cases × 3 regions × 2 models to `docs/evidence/phase-3/nnunet-comparison/comparison.csv` and a Dice figure. Both comparison runs use CPU.
+
+### Demo and troubleshooting
+
+- Build the Java services and start Compose using **Phase 4 local services** above. With the MONAI checkpoint installed, run `python -m tests.hardening_e2e --demo-only` to publish a synthetic exam. Open `patient-demo-a` and select the exam dated 10 April 2025. To exercise a real local segmentation outage and retry, run `python -m tests.hardening_e2e` without the flag.
+- If Compose cannot reach the Docker engine, start Docker Desktop and check `docker info`. If a service is unhealthy, inspect `docker compose --profile phase4 ps` and `docker compose logs --tail 40 <service>`.
+- If a portal cannot sign in, confirm Keycloak is healthy at `http://localhost:8180` and use the local `DEMO_PASSWORD`. Rebuild analysis and imaging if the frontend serves contracts newer than the running containers.
+- If a worker reports `SEGMENTATION_FAILED`, check that the selected weights are present under `data/` and their digest matches. Once the service is healthy, retry the failed analysis from the doctor portal.
