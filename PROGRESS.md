@@ -21,3 +21,5 @@ The commit column records the latest implementation or evidence commit for each 
 ## Final autopilot
 
 - **A · Training notebook** · Complete for static acceptance · `block-a-training-notebook` · all eight code cells compiled and the 48 IDs match the pinned digest · hosted execution UNVERIFIED as above.
+- **B · Local RAG** · Complete · `block-b-rag` · [RAG grid](docs/evidence/phase-7b/rag-evaluation.csv), [MSD classifier](docs/evidence/phase-7b/msd-classifier.csv), [corpus](docs/rag-corpus.md). Live publication and deterministic fallback passed with host Ollama.
+- **B · UNVERIFIED** · Bundled Ollama container setup. Follow README “Enable local report explanations”; set `EXPECT_RAG=1` and run `python -m tests.phase7b_e2e`. Expect `Narrative review and publication passed.`

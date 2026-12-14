@@ -69,6 +69,14 @@
         },
         "type": "object"
       },
+      "Publish": {
+        "properties": {
+          "narrativeRevision": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Report": {
         "properties": {
           "analysisId": {
@@ -81,6 +89,9 @@
             "type": "string"
           },
           "narrative": {
+            "type": "string"
+          },
+          "narrativeRevision": {
             "type": "string"
           },
           "sources": {
@@ -364,6 +375,45 @@
             "in": "header",
             "name": "X-Correlation-ID",
             "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Publish"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/analyses/{id}/report/narrative": {
+      "post": {
+        "operationId": "generate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
             "schema": {
               "type": "string"
             }

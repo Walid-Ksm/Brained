@@ -72,3 +72,6 @@ The local pipeline defaults to Qwen2.5 0.5B and BGE-M3. It uses CPU inference, t
 ### Cheng classifier on Task01
 
 The deployed classifier chose the center axial T1CE slice automatically for each of the 48 fixed MSD holdout volumes. It predicted glioma for **17/48 (35.4%)**, meningioma for **31/48**, and pituitary tumor for **0/48**. This is external glioma recall for the automatic slice pipeline. All reference cases are gliomas, so the test supplies no estimate of specificity or three-class accuracy. [Case results and weights provenance](evidence/phase-7b/msd-classifier.csv)
+The local evaluation loaded these Ollama manifests: Qwen 0.5B `a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67`, Qwen 1.5B `65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b`, and BGE-M3 `7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab`. Index collections include the corpus and embedding manifest digest in their names.
+
+Both Qwen sizes retrieved and cited the expected passage for 16 of 18 answerable questions and abstained on all six no-answer questions. The grid is a hand-written development check against the approved corpus. It measures evidence selection, not clinical performance or open-ended generation. [Case-level results](evidence/phase-7b/rag-evaluation.csv)

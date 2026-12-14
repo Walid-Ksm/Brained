@@ -25,8 +25,9 @@ def request(base, path, data=None, method=None):
 
 
 def normalize(text):
-    return " " + " ".join(re.findall(r"[a-z]+", unicodedata.normalize(
-        "NFKD", text.lower().replace("œ", "oe")).encode("ascii", "ignore").decode())) + " "
+    decomposed = unicodedata.normalize("NFKD", text.lower().replace("œ", "oe"))
+    letters = "".join(character for character in decomposed if not unicodedata.combining(character))
+    return " " + " ".join(re.findall(r"[a-z]+", letters)) + " "
 
 
 def supported(question, entry):
@@ -95,14 +96,13 @@ class Pipeline:
         passages = {key: CORPUS[key]["passage"] for key in retrieved if key in candidates}
         response = request(self.ollama, "/api/chat", {
             "model": model, "stream": False, "options": OPTIONS,
-            "format": {"type": "object", "required": ["citations"], "properties": {
-                "citations": {"type": "array", "items": {"type": "string", "enum": list(passages)},
-                              "minItems": 1, "maxItems": 2}}},
+            "format": {"type": "object", "required": ["citation"], "additionalProperties": False,
+                       "properties": {"citation": {"type": "string", "enum": list(passages)}}},
             "messages": [
-                {"role": "system", "content": "Sélectionne les identifiants des passages qui répondent à la question. "
-                 "Renvoie uniquement un objet JSON avec la clé citations. N’écris aucun texte médical ni aucun chiffre."},
+                {"role": "system", "content": "Sélectionne l’identifiant du passage qui répond le mieux à la question. "
+                 "Renvoie uniquement un objet JSON avec la clé citation. N’écris aucun texte médical ni aucun chiffre."},
                 {"role": "user", "content": json.dumps({"question": question, "passages": passages}, ensure_ascii=False)},
             ],
         })
-        narrative, sources = compose(json.loads(response["message"]["content"])["citations"], candidates)
+        narrative, sources = compose([json.loads(response["message"]["content"])["citation"]], candidates)
         return narrative, sources, retrieved

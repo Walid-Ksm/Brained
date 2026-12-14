@@ -25,3 +25,7 @@ def test_rejects_invalid_or_unsupported_citations(citations):
 def test_unanswered_question_abstains_without_using_a_model_or_index():
     result = pipeline.Pipeline().draft("Quelle dose de chimiothérapie faut-il pour un gliome ?")
     assert result == (pipeline.ABSTENTION, [], [])
+
+
+def test_french_typographic_apostrophes_preserve_word_boundaries():
+    assert pipeline.supported("Qu’est-ce qu’un oligodendrogliome ?", pipeline.CORPUS["oligodendroglioma"])

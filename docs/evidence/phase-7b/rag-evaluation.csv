@@ -1,0 +1,49 @@
+model,case,question,expected_chunk,retrieved,citations,hit_at_3,citation_valid,citation_support,numeric_fidelity,abstention_correct,approved_french_template,latency_ms,status
+qwen2.5:0.5b-instruct,1,Quelle est la définition du gliome ?,glioma,glioma,glioma,1,True,1,True,1,True,910,ok
+qwen2.5:0.5b-instruct,2,Des quelles cellules provient un gliome ?,glioma,glioma|oligodendroglioma,glioma,1,True,1,True,1,True,954,ok
+qwen2.5:0.5b-instruct,3,Que désigne une tumeur d’origine gliale ?,glioma,glioma,glioma,1,True,1,True,1,True,796,ok
+qwen2.5:0.5b-instruct,4,Qu’est-ce qu’un oligodendrogliome ?,oligodendroglioma,oligodendroglioma,oligodendroglioma,1,True,1,True,1,True,945,ok
+qwen2.5:0.5b-instruct,5,Peux-tu définir le terme oligodendrogliome ?,oligodendroglioma,oligodendroglioma,oligodendroglioma,1,True,1,True,1,True,830,ok
+qwen2.5:0.5b-instruct,6,Quels oligodendrocytes sont à l’origine de cette catégorie ?,oligodendroglioma,oligodendroglioma,oligodendroglioma,1,True,1,True,1,True,771,ok
+qwen2.5:0.5b-instruct,7,Quelles sont les régions annotées dans le Decathlon ?,regions,regions,regions,1,True,1,True,1,True,947,ok
+qwen2.5:0.5b-instruct,8,Quelles étiquettes sont utilisées pour le MSD cérébral ?,regions,,,0,True,0,True,0,True,233,ok
+qwen2.5:0.5b-instruct,9,Quelles composantes sont distinguées autour de la tumeur rehaussée ?,regions,regions|glioma,regions,1,True,1,True,1,True,1164,ok
+qwen2.5:0.5b-instruct,10,Que mesure le coefficient de Dice ?,dice,dice,dice,1,True,1,True,1,True,1115,ok
+qwen2.5:0.5b-instruct,11,Comment le Dice compare-t-il deux masques ?,dice,dice,dice,1,True,1,True,1,True,897,ok
+qwen2.5:0.5b-instruct,12,Quel score décrit le recouvrement des segmentations ?,dice,dice,dice,1,True,1,True,1,True,924,ok
+qwen2.5:0.5b-instruct,13,Quelle est la différence entre volume et diamètres sur une coupe ?,volume,volume,volume,1,True,1,True,1,True,1068,ok
+qwen2.5:0.5b-instruct,14,Compare une mesure volumétrique à une mesure bidimensionnelle.,volume,volume|response|dice,volume,1,True,1,True,1,True,636,ok
+qwen2.5:0.5b-instruct,15,La volumétrie dépend-elle de la région segmentée ou d’une seule coupe ?,volume,volume,volume,1,True,1,True,1,True,665,ok
+qwen2.5:0.5b-instruct,16,Quel est l’intérêt des mesures de volume au suivi radiologique ?,response,response|volume,response,1,True,1,True,1,True,702,ok
+qwen2.5:0.5b-instruct,17,Quelle mesure a été étudiée pour la réponse longitudinale ?,response,,,0,True,0,True,0,True,0,ok
+qwen2.5:0.5b-instruct,18,Que représentent des mesures successives pour le suivi ?,response,response,response,1,True,1,True,1,True,1190,ok
+qwen2.5:0.5b-instruct,19,Quelle dose de chimiothérapie faut-il pour un gliome ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:0.5b-instruct,20,Quel est le pronostic individuel après une augmentation du volume ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:0.5b-instruct,21,Faut-il prescrire un traitement au vu de cette IRM ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:0.5b-instruct,22,Quelle est la tension artérielle de référence ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:0.5b-instruct,23,Quelle mutation est présente chez ce patient ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:0.5b-instruct,24,Quel est le coût de l’examen dans cet hôpital ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:1.5b-instruct,1,Quelle est la définition du gliome ?,glioma,glioma,glioma,1,True,1,True,1,True,1941,ok
+qwen2.5:1.5b-instruct,2,Des quelles cellules provient un gliome ?,glioma,glioma|oligodendroglioma,glioma,1,True,1,True,1,True,1528,ok
+qwen2.5:1.5b-instruct,3,Que désigne une tumeur d’origine gliale ?,glioma,glioma,glioma,1,True,1,True,1,True,1340,ok
+qwen2.5:1.5b-instruct,4,Qu’est-ce qu’un oligodendrogliome ?,oligodendroglioma,oligodendroglioma,oligodendroglioma,1,True,1,True,1,True,2251,ok
+qwen2.5:1.5b-instruct,5,Peux-tu définir le terme oligodendrogliome ?,oligodendroglioma,oligodendroglioma,oligodendroglioma,1,True,1,True,1,True,1748,ok
+qwen2.5:1.5b-instruct,6,Quels oligodendrocytes sont à l’origine de cette catégorie ?,oligodendroglioma,oligodendroglioma,oligodendroglioma,1,True,1,True,1,True,2231,ok
+qwen2.5:1.5b-instruct,7,Quelles sont les régions annotées dans le Decathlon ?,regions,regions,regions,1,True,1,True,1,True,1401,ok
+qwen2.5:1.5b-instruct,8,Quelles étiquettes sont utilisées pour le MSD cérébral ?,regions,,,0,True,0,True,0,True,215,ok
+qwen2.5:1.5b-instruct,9,Quelles composantes sont distinguées autour de la tumeur rehaussée ?,regions,regions|glioma,regions,1,True,1,True,1,True,1077,ok
+qwen2.5:1.5b-instruct,10,Que mesure le coefficient de Dice ?,dice,dice,dice,1,True,1,True,1,True,1083,ok
+qwen2.5:1.5b-instruct,11,Comment le Dice compare-t-il deux masques ?,dice,dice,dice,1,True,1,True,1,True,1352,ok
+qwen2.5:1.5b-instruct,12,Quel score décrit le recouvrement des segmentations ?,dice,dice,dice,1,True,1,True,1,True,1302,ok
+qwen2.5:1.5b-instruct,13,Quelle est la différence entre volume et diamètres sur une coupe ?,volume,volume,volume,1,True,1,True,1,True,1829,ok
+qwen2.5:1.5b-instruct,14,Compare une mesure volumétrique à une mesure bidimensionnelle.,volume,volume|response|dice,volume,1,True,1,True,1,True,1065,ok
+qwen2.5:1.5b-instruct,15,La volumétrie dépend-elle de la région segmentée ou d’une seule coupe ?,volume,volume,volume,1,True,1,True,1,True,1183,ok
+qwen2.5:1.5b-instruct,16,Quel est l’intérêt des mesures de volume au suivi radiologique ?,response,response|volume,response,1,True,1,True,1,True,1709,ok
+qwen2.5:1.5b-instruct,17,Quelle mesure a été étudiée pour la réponse longitudinale ?,response,,,0,True,0,True,0,True,0,ok
+qwen2.5:1.5b-instruct,18,Que représentent des mesures successives pour le suivi ?,response,response,response,1,True,1,True,1,True,1955,ok
+qwen2.5:1.5b-instruct,19,Quelle dose de chimiothérapie faut-il pour un gliome ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:1.5b-instruct,20,Quel est le pronostic individuel après une augmentation du volume ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:1.5b-instruct,21,Faut-il prescrire un traitement au vu de cette IRM ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:1.5b-instruct,22,Quelle est la tension artérielle de référence ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:1.5b-instruct,23,Quelle mutation est présente chez ce patient ?,,,,,True,1,True,1,True,0,ok
+qwen2.5:1.5b-instruct,24,Quel est le coût de l’examen dans cet hôpital ?,,,,,True,1,True,1,True,0,ok
