@@ -522,11 +522,12 @@ function PatientExamDetail({ exam, report, loading, back, openReports }: {
       <Card className="gap-0 overflow-hidden py-0">
         <CardHeader className="border-b p-4"><CardTitle className="flex items-center gap-2">
           <Icon name="radiology" className="text-primary" />Images de l’examen</CardTitle></CardHeader>
+        {report ? <Viewer key={report.analysis_id} exam={exam.id} analysis={report.analysis_id} readOnly /> :
         <div className="grid min-h-[350px] place-content-center justify-items-center gap-3 bg-mri-panel p-6 text-center text-slate-200">
           <Icon name="lock" className="text-teal-200 [--icon-size:36px]" />
-          <h2 className="text-base font-semibold">Images indisponibles dans l’espace patient</h2>
-          <p className="max-w-xs text-sm text-slate-300">Les images IRM sont accessibles dans l’espace praticien.</p>
-        </div>
+          <h2 className="text-base font-semibold">{loading ? "Chargement du compte-rendu…" : "Images disponibles après publication"}</h2>
+          <p className="max-w-xs text-sm text-slate-300">Le visualiseur s’ouvre après la publication du compte-rendu de cet examen.</p>
+        </div>}
       </Card>
       <Card className="gap-4">
         <CardHeader><CardTitle className="flex items-center gap-2">

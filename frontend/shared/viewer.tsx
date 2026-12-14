@@ -5,14 +5,14 @@ import type { Niivue } from "@niivue/niivue"
 import { Button } from "./ui/button"
 import { Icon, ScreenState } from "./shell"
 
-export function Viewer({ exam, analysis }: { exam: string; analysis: string }) {
+export function Viewer({ exam, analysis, readOnly = false }: { exam: string; analysis: string; readOnly?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef<Niivue | null>(null)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [overlay, setOverlay] = useState(true)
   const [opacity, setOpacity] = useState(65)
-  const [selected, setSelected] = useState(3)
+  const [selected, setSelected] = useState(readOnly ? 0 : 3)
   const planes = ["Axial", "Coronal", "Sagittal"]
 
   useEffect(() => {
@@ -27,7 +27,8 @@ export function Viewer({ exam, analysis }: { exam: string; analysis: string }) {
       await instance.attachToCanvas(canvas.current)
       if (!active) return
       await instance.loadVolumes([
-        { url: `/api/platform/exams/${exam}/flair.nii.gz`, colormap: "gray" },
+        { url: `/api/platform/exams/${exam}/flair.nii.gz${readOnly ? `?analysis_id=${encodeURIComponent(analysis)}` : ""}`,
+          colormap: "gray" },
         { url: `/api/platform/analyses/${analysis}/mask.nii.gz`, opacity: 0.65 },
       ])
       if (!active) return
@@ -36,7 +37,7 @@ export function Viewer({ exam, analysis }: { exam: string; analysis: string }) {
         B: [0, 163, 189, 72], A: [0, 255, 255, 255],
       })
       instance.updateGLVolume()
-      instance.setSliceType(SLICE_TYPE.MULTIPLANAR)
+      instance.setSliceType(readOnly ? SLICE_TYPE.AXIAL : SLICE_TYPE.MULTIPLANAR)
       view.current = instance
       setReady(true)
     }
@@ -46,7 +47,7 @@ export function Viewer({ exam, analysis }: { exam: string; analysis: string }) {
       view.current = null
       instance?.cleanup()
     }
-  }, [exam, analysis])
+  }, [exam, analysis, readOnly])
 
   async function setPlane(index: number) {
     const { SLICE_TYPE } = await import("@niivue/niivue")
@@ -56,18 +57,19 @@ export function Viewer({ exam, analysis }: { exam: string; analysis: string }) {
 
   return <section aria-label="Visionneuse IRM" className="min-w-0 overflow-hidden rounded-xl border border-mri-border bg-mri-panel text-slate-200 shadow-sm">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-mri-border p-3">
+      {readOnly ? <span className="text-xs">Utilisez la molette pour parcourir les coupes.</span> :
       <div className="flex flex-wrap gap-1">
         {[...planes, "3 plans"].map((plane, index) => <Button key={plane} size="sm" variant="ghost" disabled={!ready}
           className={selected === index ? "bg-mri-border text-teal-200" : "text-slate-200 hover:bg-mri-border hover:text-white"}
           aria-pressed={selected === index} onClick={() => { void setPlane(index) }}>{plane}</Button>)}
-      </div>
+      </div>}
       <div className="flex items-center gap-2">
         <Button size="sm" variant="ghost" disabled={!ready} aria-pressed={overlay}
           className="text-teal-200 hover:bg-mri-border hover:text-white" onClick={() => {
             view.current?.setOpacity(1, overlay ? 0 : opacity / 100)
             setOverlay(!overlay)
           }}><Icon name="layers" />Masque tumoral</Button>
-        <label className="flex items-center gap-2 text-xs">
+        {!readOnly && <label className="flex items-center gap-2 text-xs">
           <span className="sr-only">Opacité du masque</span>
           <input type="range" className="w-16 accent-teal-ui" min={0} max={100} value={opacity}
             disabled={!ready || !overlay} onChange={(event) => {
@@ -76,7 +78,7 @@ export function Viewer({ exam, analysis }: { exam: string; analysis: string }) {
               view.current?.setOpacity(1, value / 100)
             }} />
           <span aria-hidden="true" className="w-8 font-mono">{opacity}%</span>
-        </label>
+        </label>}
       </div>
     </div>
     <div className={`grid border-b border-mri-border bg-mri text-xs font-semibold text-teal-200 ${selected === 3 ? "grid-cols-3 divide-x divide-mri-border" : ""}`}>

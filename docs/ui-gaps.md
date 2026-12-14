@@ -8,7 +8,7 @@
 - D6 — Editable narrative, physician signatures and PDF export are unavailable. The page shows the deterministic snapshot and approval-gated publication.
 - P1 — Patient names, clinician identity and clinical conclusions are unavailable. The home displays actual exam and report summaries.
 - P2 — Scanner details, facility and clinical exam titles are unavailable. Cards show the exam date and a report indicator when publication is present.
-- P3 — Patient access to MRI volumes and masks is unavailable. An explicit viewer state accompanies measurements from the published report only.
+- P3 — Block C adds the read-only FLAIR and mask viewer for an owned exam after report publication. The Phase 5b capture shows the former empty state.
 - P4 — Signed PDFs and narrative summaries are unavailable. The patient can read the published structured report in the portal.
 - P5 — The API supplies observed volumes. The graph explains how to read them and omits clinical trend labels, forecasts and recommendations.
 - Sign-in — Password reset and a 30-day session are unavailable. Certification and regulatory-compliance claims are omitted.
