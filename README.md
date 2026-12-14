@@ -96,9 +96,9 @@ Run the internal FastAPI service with `python -m uvicorn app:app --app-dir ai/se
 
 ### Run nnU-Net on Kaggle or Colab
 
-1. Upload [the notebook](notebooks/train_nnunet_kaggle.ipynb), enable a GPU accelerator and attach the [fixed holdout file](ai/evaluation/msd_task01_holdout.txt). Set `HOLDOUT` in the first code cell.
-2. Attach the extracted `Task01_BrainTumour` directory and set `MSD`, or enable internet access and set `DOWNLOAD_TASK01_FROM_AWS = True` in the optional cell. The cell downloads the public Task01 archive directly from [AWS Open Data](https://registry.opendata.aws/msd/) and sets `MSD` automatically. Leave `CONFIG = "3d_fullres"` or set it to `"2d"` before planning.
-3. Run the setup, filtering and planning cells in order, then run **Step 1** to print the GPU and measured five-epoch benchmark result.
+1. Open [the notebook](notebooks/train_nnunet_kaggle.ipynb) in Kaggle or Colab with a GPU accelerator and internet access. The setup writes the 48 fixed holdout IDs to the runtime.
+2. Run the AWS download, filtering and planning cells in order. Leave `CONFIG = "3d_fullres"` or set it to `"2d"` before planning. [AWS Open Data](https://registry.opendata.aws/msd/)
+3. Run **Step 1** to print the GPU and fastest measured epoch from the five-epoch benchmark.
 4. Run **Step 2A** for `3d_fullres` or **Step 2B** for `2d`. The selected cell trains fold 0 using the verified 50-epoch trainer.
 5. Run **Export**. Download the printed ZIP from the runtime file browser and keep its printed SHA-256 with it.
 

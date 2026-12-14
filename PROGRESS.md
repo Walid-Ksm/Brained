@@ -16,4 +16,8 @@ The commit column records the latest implementation or evidence commit for each 
 
 ## Phase 3 checks for the local environment
 
-- **UNVERIFIED hosted AWS download**. In Kaggle or Colab, set `HOLDOUT` in the setup cell, enable `DOWNLOAD_TASK01_FROM_AWS = True` in the optional cell and run it. Expect `Task01 is ready at … (484 labeled cases).` Stop there to verify download without training.
+- **UNVERIFIED hosted AWS download**. Open [the Block A notebook](notebooks/train_nnunet_kaggle.ipynb) in Kaggle or Colab with GPU and internet enabled. Run setup and the AWS cell. Expect `Fixed holdout: 48 cases` and `Task01 is ready at … (484 labeled cases).` Run the benchmark in the hosted runtime to measure GPU epoch time.
+
+## Final autopilot
+
+- **A · Training notebook** · Complete for static acceptance · `block-a-training-notebook` · all eight code cells compiled and the 48 IDs match the pinned digest · hosted execution UNVERIFIED as above.
