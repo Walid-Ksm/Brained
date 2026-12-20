@@ -1,0 +1,9 @@
+services:
+  keycloak:
+    volumes:
+      - ./data/demo-realm.json:/opt/keycloak/data/import/brained-realm.json:ro
+  analysis:
+    environment:
+      CLASSIFICATION_URL: http://classification:8102
+      CLASSIFIER_MASK_GUIDED: "false"
+      RAG_URL: ${DEMO_RAG_URL:-}

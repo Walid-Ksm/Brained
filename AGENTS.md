@@ -153,6 +153,7 @@ Result shape:
 - `mixed_model_versions` is true when the evolution series mixes segmentation model versions. The UI must warn that volume changes across versions may reflect the model, not the tumor.
 - Errors use one shape: `{"error": "CODE", "message": "...", "details": {}}`. Stable codes include `UNSUPPORTED_FORMAT`, `MISSING_SEQUENCE`, `GEOMETRY_MISMATCH`, `NOT_FOUND`, `ANALYSIS_ACTIVE`, `INVALID_STATE`, `FORBIDDEN`, `WORKER_RESTART`.
 - The mock follows this contract, including the two state dimensions, and labels everything `"mock": true`.
+- Isolated Block K demo imports may add string fields `model_info.demo_source` and `model_info.demo_case` to identify precomputed public-data predictions in the portals.
 
 ## 9. AI services and measures
 

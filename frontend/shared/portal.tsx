@@ -417,7 +417,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
         </>}
       </>}
       {section === "Évolution" && (doctor ?
-        <DoctorEvolution series={evolution} lumiere={patient?.id === "patient-lumiere-demo"}
+        <DoctorEvolution series={evolution} lumiere={patient?.id === "patient-lumiere-demo" || patient?.id === "patient-pfa-lumiere"}
           openReports={() => go("Rapports")} /> : <PatientEvolution series={evolution} />)}
       {patient && section === "Rapports" && (doctor ? <DoctorReports patient={patient.id}
         exams={exams} initialExam={exam?.id} showError={showError} /> :
@@ -448,6 +448,8 @@ function PatientHome({ exams, reports, series, loading, navigate, openExam }: {
     <Alert className="border-success/20 bg-success-bg text-success">
       <Icon name="verified" /><AlertDescription className="text-success">Votre médecin approuve l’analyse avant la publication du compte-rendu.</AlertDescription>
     </Alert>
+    {series?.measurements.some(point => point.segmentation_model_version.startsWith("LUMIERE-")) &&
+      <Alert><Icon name="info" /><AlertDescription>Démonstration LUMIERE · Volumes issus de segmentations automatiques, dates illustratives.</AlertDescription></Alert>}
     {series?.mixed_model_versions && <ModelVersionWarning />}
     <div className="grid grid-cols-4 gap-4">
       {cards.map((card) => <Card key={card.label} className="gap-2 py-4">
@@ -521,6 +523,8 @@ function PatientExamDetail({ exam, report, loading, back, openReports }: {
         <Button variant="outline" onClick={back}><Icon name="arrow_back" />Retour aux examens</Button>
         {report && <Button onClick={openReports}><Icon name="description" />Voir le compte-rendu associé</Button>}
       </div>} />
+    {content?.model_info.demo_source === "precomputed_public_msd" &&
+      <Alert><Icon name="info" /><AlertDescription>Résultat pré-calculé de démonstration · {content.model_info.demo_case} (MSD public).</AlertDescription></Alert>}
     <div className="grid grid-cols-[minmax(0,1.65fr)_minmax(260px,1fr)] items-start gap-5">
       <Card className="gap-0 overflow-hidden py-0">
         <CardHeader className="border-b p-4"><CardTitle className="flex items-center gap-2">
@@ -937,6 +941,8 @@ function ReportContent({ report }: { report: Report }) {
       <Badge>{report.status === "PUBLISHED" ? "Publié" : "Brouillon"}</Badge>
     </div>
     <p className="break-all">Référence de l’examen · {content.exam_ref}</p>
+    {content.model_info.demo_source === "precomputed_public_msd" &&
+      <p className="text-sm text-muted-foreground">Résultat pré-calculé de démonstration · {content.model_info.demo_case} (MSD public).</p>}
     <p>Relecture · {states[content.review_status]}</p>
     <p>Volume tumoral total · {format.format(content.volume_cm3)} cm³</p>
     <p>Diamètre maximal en 3D · {format.format(content.max_diameter_mm)} mm</p>
@@ -1060,6 +1066,8 @@ function DoctorEvolution({ series, lumiere, openReports }: {
 function ResultPanel({ result }: { result: Result }) {
   const classification = result.classification
   return <section className="space-y-4" aria-label="Résultats de l’analyse">
+    {result.model_info.demo_source === "precomputed_public_msd" &&
+      <Alert><Icon name="info" /><AlertDescription>Résultat pré-calculé de démonstration · {result.model_info.demo_case} (MSD public).</AlertDescription></Alert>}
     <Card className="gap-3 border-primary/15 bg-secondary py-4">
       <CardHeader className="px-4">
         <CardTitle className="flex items-center gap-2 text-primary"><Icon name="psychology" />Classification du modèle</CardTitle>
@@ -1112,6 +1120,8 @@ function PatientEvolution({ series }: { series: Evolution | null }) {
         Votre médecin peut vous expliquer ce que les variations signifient pour votre suivi.
       </AlertDescription>
     </Alert>
+    {series?.measurements.some(point => point.segmentation_model_version.startsWith("LUMIERE-")) &&
+      <Alert><Icon name="info" /><AlertDescription>Démonstration LUMIERE · Volumes issus de segmentations automatiques, dates illustratives.</AlertDescription></Alert>}
     {series?.mixed_model_versions && <ModelVersionWarning />}
     <div className="grid grid-cols-[minmax(0,1fr)_280px] items-start gap-5">
       <Card>
