@@ -16,7 +16,10 @@ import numpy as np
 from pydantic import BaseModel
 import torch
 
-from model import ChengClassifier, NAME, PREPROCESSING, VERSION
+from model import (
+    ChengClassifier, NAME, PREPROCESSING, VERSION, MASK_PREPROCESSING, MASK_VERSION,
+    TOP_K, CROP_MARGIN, axial_planes, crop_masked_slice, classify_prepared,
+)
 
 app = FastAPI(title="Brain Tumor Classification", version=VERSION, openapi_url="/api/v1/openapi.json")
 issuer = os.getenv("OIDC_ISSUER", "http://localhost:8180/realms/brained")
@@ -85,29 +88,51 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def save_upload(upload, directory, name):
+    suffix = ".nii.gz" if (upload.filename or "").endswith(".nii.gz") else ".nii"
+    path = Path(directory) / f"{name}{suffix}"
+    total = 0
+    with path.open("wb") as output:
+        while block := upload.file.read(1024 * 1024):
+            total += len(block)
+            if total > 128 * 1024 * 1024:
+                raise HTTPException(413, "NIfTI file exceeds the upload limit.")
+            output.write(block)
+    return path
+
+
 @app.post("/api/v1/classifications", dependencies=[Depends(require_worker)])
-def classify(T1CE: Annotated[UploadFile, File(description="Three-dimensional contrast-enhanced T1 NIfTI")]) -> Classification:
-    suffix = ".nii.gz" if (T1CE.filename or "").endswith(".nii.gz") else ".nii"
+def classify(
+    T1CE: Annotated[UploadFile, File(description="Three-dimensional contrast-enhanced T1 NIfTI")],
+    mask: Annotated[UploadFile | None, File(description="Optional predicted tumor mask on the T1CE grid")] = None,
+) -> Classification:
     with TemporaryDirectory(prefix="brained-classifier-") as directory:
-        path = Path(directory) / f"input{suffix}"
-        total = 0
-        with path.open("wb") as output:
-            while block := T1CE.file.read(1024 * 1024):
-                total += len(block)
-                if total > 128 * 1024 * 1024:
-                    raise HTTPException(413, "T1CE file exceeds the upload limit.")
-                output.write(block)
+        path = save_upload(T1CE, directory, "input")
         model, checksum = load_model()
         try:
-            image = nib.load(path)
+            image = nib.load(path, mmap=False)
             if len(image.shape) != 3 or min(image.shape) < 2:
                 raise ValueError("Expected a three-dimensional volume")
             canonical = nib.as_closest_canonical(image)
             if not np.isfinite(canonical.affine).all():
                 raise ValueError("Invalid affine")
             plane = np.asarray(canonical.dataobj[:, :, canonical.shape[2] // 2]).T[::-1, :]
-            tumor_type, score = model.score(plane)
+            selected = []
+            if mask is not None:
+                mask_image = nib.load(save_upload(mask, directory, "mask"), mmap=False)
+                if mask_image.shape != image.shape or not np.allclose(mask_image.affine, image.affine, rtol=0, atol=1e-4):
+                    raise ValueError("Mask and T1CE must share the same grid")
+                labels = np.asarray(nib.as_closest_canonical(mask_image).dataobj)
+                if not np.isin(labels, [0, 1, 2, 3]).all():
+                    raise ValueError("Unexpected tumor labels")
+                selected = axial_planes(np.asarray(canonical.dataobj), labels != 0)[:TOP_K]
+            if selected:
+                tumor_type, score = classify_prepared(model, [crop_masked_slice(i, m, CROP_MARGIN) for i, m in selected])
+                version, preprocessing = MASK_VERSION, MASK_PREPROCESSING
+            else:
+                tumor_type, score = model.score(plane)
+                version, preprocessing = VERSION, PREPROCESSING
         except (OSError, nib.filebasedimages.ImageFileError, ValueError) as error:
-            raise HTTPException(422, "Expected a valid T1CE NIfTI with a usable central axial slice.") from error
-    return Classification(tumor_type=tumor_type, score=score, model=NAME, version=VERSION,
-                          preprocessing_version=PREPROCESSING, weights_sha256=checksum)
+            raise HTTPException(422, "Expected valid T1CE and optional aligned tumor mask NIfTI.") from error
+    return Classification(tumor_type=tumor_type, score=score, model=NAME, version=version,
+                          preprocessing_version=preprocessing, weights_sha256=checksum)

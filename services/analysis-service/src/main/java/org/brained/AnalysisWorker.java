@@ -26,6 +26,7 @@ class AnalysisWorker {
     private final AnalysisJobs jobs;
     private final PlatformClient segmentation;
     private final PlatformClient classifier;
+    private final boolean classifierMaskGuided;
     private final PlatformClient oidc;
     private final PlatformClient dashboard;
     private final MinioClient objects;
@@ -38,6 +39,7 @@ class AnalysisWorker {
     AnalysisWorker(AnalysisJobs jobs,
        @Value("${SEGMENTATION_URL:http://segmentation:8101}") String segmentation,
        @Value("${CLASSIFICATION_URL:}") String classification,
+       @Value("${CLASSIFIER_MASK_GUIDED:false}") boolean classifierMaskGuided,
        @Value("${OIDC_INTERNAL:http://keycloak:8180/realms/brained}") String oidc,
        @Value("${DASHBOARD_URL:http://dashboard:8080}") String dashboard,
        @Value("${S3_ENDPOINT}") String storage, @Value("${S3_ACCESS_KEY}") String access,
@@ -48,6 +50,7 @@ class AnalysisWorker {
         this.jobs = jobs;
         this.segmentation = new PlatformClient(segmentation, Duration.ofSeconds(segmentationTimeoutSeconds));
         this.classifier = classification.isBlank() ? null : new PlatformClient(classification, Duration.ofSeconds(15));
+        this.classifierMaskGuided = classifierMaskGuided;
         this.oidc = new PlatformClient(oidc, Duration.ofSeconds(10));
         this.dashboard = new PlatformClient(dashboard, Duration.ofSeconds(10));
         this.objects = MinioClient.builder().endpoint(storage).credentials(access, key).build();
@@ -176,10 +179,23 @@ class AnalysisWorker {
                     throw new IOException("Sequence checksum mismatch");
                 files.add(type, new FileSystemResource(path));
             }
-            var prediction = classify(row, files.getFirst("T1CE"));
+            var prediction = classifierMaskGuided ? null : classify(row, files.getFirst("T1CE"), null);
             var segmentationOutput = segmentation.client().post().uri("/api/v1/segmentations")
                 .headers(headers -> headers.setBearerAuth(token())).header("X-Correlation-ID", row.correlation())
                 .contentType(MediaType.MULTIPART_FORM_DATA).body(files).retrieve().body(Map.class);
+            if (classifierMaskGuided && classifier != null) {
+                Path mask = directory.resolve("classifier-mask.nii.gz");
+                paths.add(mask);
+                try (var object = objects.getObject(GetObjectArgs.builder().bucket(bucket)
+                        .object((String) segmentationOutput.get("mask_key")).build())) {
+                    Files.copy(object, mask);
+                    prediction = classify(row, files.getFirst("T1CE"), new FileSystemResource(mask));
+                } catch (Exception error) {
+                    LOG.warn("stage=classification mask_unavailable analysis={} correlation={}",
+                        row.view().id(), row.correlation());
+                }
+                if (prediction == null) prediction = classify(row, files.getFirst("T1CE"), null);
+            }
             return new Inference(segmentationOutput, prediction);
         } finally {
             for (Path path : paths) Files.deleteIfExists(path);
@@ -187,11 +203,12 @@ class AnalysisWorker {
         }
     }
 
-    private Map<?, ?> classify(AnalysisJobs.Row row, Object t1ce) {
+    private Map<?, ?> classify(AnalysisJobs.Row row, Object t1ce, Object mask) {
         if (classifier == null) return null;
         try {
             var input = new LinkedMultiValueMap<String, Object>();
             input.add("T1CE", Objects.requireNonNull(t1ce));
+            if (mask != null) input.add("mask", mask);
             var result = classifier.client().post().uri("/api/v1/classifications")
                 .headers(headers -> headers.setBearerAuth(token())).header("X-Correlation-ID", row.correlation())
                 .contentType(MediaType.MULTIPART_FORM_DATA).body(input).retrieve().body(Map.class);

@@ -158,6 +158,8 @@ docker compose --profile phase4 --profile phase6 up --wait --no-build gateway cl
 
 New analyses use the independent T1CE classifier when `CLASSIFICATION_URL` is set. Its score is the raw output for the chosen class, and a classifier failure leaves successful segmentation results available.
 
+The mask-guided slice experiment is available with `CLASSIFIER_MASK_GUIDED=true` in the analysis service environment. It uses the predicted mask to select the largest lesion slice and crop the lesion with a one-bounding-box margin per side. The development and held-out evaluation found lower accuracy, so the existing central-slice path remains the default. The portal displays an out-of-domain warning. See [Block J provenance](docs/DATASETS.md#block-j--mask-guided-classification-experiment).
+
 ## Publish a deterministic report
 
 After rebuilding and starting the analysis service, open a completed analysis in the doctor portal and select **Ouvrir le rapport**. Approve the analysis in **Examens** before selecting **Publier le rapport**. The patient can open the published report under **Rapports**. The report keeps the measurements, model versions, and review status captured at publication.

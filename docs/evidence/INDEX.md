@@ -2,6 +2,8 @@
 
 - [block-h-gpu.csv](block-h-gpu.csv) · Real gateway latency and peak PyTorch CUDA allocation for native GPU, Docker GPU and the previously measured CPU baseline.
 - [block-i-rag.csv](block-i-rag.csv) · Docker RAG citation, abstention and stopped-Ollama fallback latency and cgroup memory.
+- [block-j-cheng.csv](block-j-cheng.csv) · Cheng development-grid selection and held-out patient-level classification metrics.
+- [block-j-msd.csv](block-j-msd.csv) · Before/after classification outputs on the 48 fixed MSD glioma cases.
 
 - [phase-0-closure.md](phase-0-closure.md) · Mock contract closure and verification.
 - [phase-0.md](phase-0.md) · Initial mock API contract evidence.

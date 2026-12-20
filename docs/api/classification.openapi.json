@@ -8,6 +8,19 @@
             "description": "Three-dimensional contrast-enhanced T1 NIfTI",
             "title": "T1Ce",
             "type": "string"
+          },
+          "mask": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional predicted tumor mask on the T1CE grid",
+            "title": "Mask"
           }
         },
         "required": [

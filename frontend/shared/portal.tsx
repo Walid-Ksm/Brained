@@ -605,7 +605,8 @@ function PatientRegistry({ patients, onOpen, showError }: {
             <TableCell>{classification?.status === "AVAILABLE" ?
               <><span>{tumorTypes[classification.tumor_type ?? ""] ?? "Type inconnu"}</span>
                 {typeof classification.score === "number" && <p className="text-xs text-muted-foreground">
-                  Score {format.format(classification.score)}</p>}</> : "Indisponible"}</TableCell>
+                  Score {format.format(classification.score)}</p>}
+                <p className="text-xs text-muted-foreground">Classification expérimentale, hors domaine d’entraînement.</p></> : "Indisponible"}</TableCell>
             <TableCell>{analysis ? <div className="flex flex-wrap gap-1">
               <StatusBadge value={analysis.processing_status}>{states[analysis.processing_status]}</StatusBadge>
               <StatusBadge value={analysis.review_status}>{states[analysis.review_status]}</StatusBadge>
@@ -1068,6 +1069,7 @@ function ResultPanel({ result }: { result: Result }) {
           <p className="text-base font-semibold">{tumorTypes[classification.tumor_type ?? ""] ?? "Type inconnu"}</p>
           <p className="mt-1 text-sm text-muted-foreground">Score du modèle
             <strong className="ml-2 font-mono text-primary">{format.format(classification.score)}</strong></p>
+          <p className="mt-2 text-xs text-muted-foreground">Modèle entraîné sur un autre jeu de données. Performance limitée sur les IRM complètes.</p>
         </> : <ScreenState>Classification indisponible.</ScreenState>}
       </CardContent>
     </Card>
