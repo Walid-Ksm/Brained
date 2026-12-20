@@ -209,6 +209,28 @@ The trained-model predictions are cached under ignored `data/nnunet-comparison/`
 
 The Compose backend uses CPU inference by default. The longer configurable analysis timeout above allows the CPU path to complete. Rebuild and restart the analysis service with these settings when switching the deployed model.
 
+### GPU deployment (Windows, RTX 3050)
+
+Docker Desktop GPU passthrough requires the WSL 2 engine and a compatible NVIDIA driver. Verify it using the [Docker GPU support instructions](https://docs.docker.com/desktop/features/gpu/). The optional GPU profile uses the pinned CUDA 12.8 PyTorch wheels and keeps the original CPU profile available.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile phase4 --profile gpu up -d --wait --build gateway
+```
+
+Use the same Compose file arguments when stopping this mode. Ollama's Docker service is CPU-only and segmentation jobs are serialized.
+
+For native Windows GPU inference, install dependencies into a Python environment with the CUDA 12.8 PyTorch wheels:
+
+```powershell
+python -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r ai/segmentation-service/requirements.txt nnunetv2==2.6.4
+docker compose --profile phase4 build segmentation minio
+docker compose -f docker-compose.yml -f docker-compose.host.yml --profile phase4 up -d --wait --build gateway
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-segmentation-host.ps1
+```
+
+The last command stays open in its own terminal. It uses the existing ignored `.env` and serves the authenticated segmentation API via `host.docker.internal:8101`. MinIO is exposed to the host on loopback only. Start the host service before submitting an analysis.
+
 ### Demo and troubleshooting
 
 - Build the Java services and start Compose using **Phase 4 local services** above. With the MONAI checkpoint installed, run `python -m tests.hardening_e2e --demo-only` to publish a synthetic exam. Open `patient-demo-a` and select the exam dated 10 April 2025. To exercise a real local segmentation outage and retry, run `python -m tests.hardening_e2e` without the flag.

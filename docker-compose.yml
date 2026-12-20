@@ -22,6 +22,9 @@ services:
   ollama:
     profiles: [rag]
     image: ollama/ollama:0.13.3
+    environment:
+      CUDA_VISIBLE_DEVICES: "-1"
+      OLLAMA_VULKAN: "0"
     volumes: [ollama-data:/root/.ollama]
   rag:
     profiles: [rag]
@@ -207,6 +210,7 @@ services:
       DB_USER: analysis
       DB_PASSWORD: ${DB_PASSWORD:-}
       WORKER_CLIENT_SECRET: ${WORKER_CLIENT_SECRET:-}
+      SEGMENTATION_URL: ${SEGMENTATION_URL:-http://segmentation:8101}
       CLASSIFICATION_URL: ${CLASSIFICATION_URL:-}
       RAG_URL: ${RAG_URL:-}
       SEGMENTATION_TIMEOUT_SECONDS: ${SEGMENTATION_TIMEOUT_SECONDS:-300}

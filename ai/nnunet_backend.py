@@ -113,6 +113,9 @@ class NNUNetSegmenter:
                 nib.save(sequences[channel], path)
                 paths.append(str(path))
             prefix = directory / "prediction"
+            peak_memory = None
+            if self.device == "cuda":
+                torch.cuda.reset_peak_memory_stats()
             try:
                 self.predictor.predict_from_files_sequential([paths], [str(prefix)])
             except torch.cuda.OutOfMemoryError:
@@ -124,6 +127,11 @@ class NNUNetSegmenter:
                 torch.cuda.empty_cache()
                 self._initialize(directory / "model")
                 self.predictor.predict_from_files_sequential([paths], [str(prefix)])
+            finally:
+                if self.device == "cuda":
+                    peak_memory = torch.cuda.max_memory_allocated()
+                    self.predictor.network.to("cpu")
+                    torch.cuda.empty_cache()
             seconds = perf_counter() - start
             mask = nib.load(prefix.with_suffix(".nii.gz"))
             require_same_grid(reference, mask, "Mask")
@@ -135,6 +143,7 @@ class NNUNetSegmenter:
                 "model": "nnunetv2", "version": f"{VERSION}-{self.config}-{self.checksum.lower()[:12]}",
                 "weights_sha256": self.checksum.lower(), "preprocessing_version": PREPROCESSING,
                 "effective_device": self.device, "inference_seconds": seconds,
+                "cuda_peak_allocated_bytes": peak_memory,
                 "inference_config": {"configuration": self.config, "fold": 0, "tile_step_size": 0.5},
                 "label_legend": {0: "background", **TUMOR_LABELS},
                 "distances_mm": measure_region_distances(labels, sequences, reference.affine),

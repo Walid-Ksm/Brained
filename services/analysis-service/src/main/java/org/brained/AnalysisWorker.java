@@ -131,8 +131,9 @@ class AnalysisWorker {
             result.put("classification", classification);
             result.put("model_info", model);
             jobs.finish(row, result, version, preprocessing, (String) Objects.requireNonNull(output.get("mask_key")), null);
-            LOG.info("stage=segmentation outcome=COMPLETED analysis={} correlation={} latency_ms={}",
-                row.view().id(), row.correlation(), (System.nanoTime() - start) / 1_000_000);
+            LOG.info("stage=segmentation outcome=COMPLETED analysis={} correlation={} latency_ms={} device={} inference_seconds={} cuda_peak_allocated_bytes={}",
+                row.view().id(), row.correlation(), (System.nanoTime() - start) / 1_000_000,
+                provenance.get("effective_device"), provenance.get("inference_seconds"), provenance.get("cuda_peak_allocated_bytes"));
         } catch (Exception error) {
             String code = "SEGMENTATION_FAILED";
             if (error instanceof RestClientResponseException remote) {

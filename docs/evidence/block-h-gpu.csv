@@ -1,0 +1,3 @@
+mode,analysis_id,device,end_to_end_seconds,inference_seconds,peak_allocated_vram_mib,target_under_60_seconds
+host,e887d7e1-a4ab-49ed-a2b1-78d999aefe5a,cuda,37.760501,29.06391319999966,1784.677734375,True
+docker-cpu,d464edcc-36b5-4daf-a2c1-26735614e0e7,cpu,398.88759,,,False

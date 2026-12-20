@@ -389,6 +389,8 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
             {analysis.error_code && <span className="font-mono text-xs text-destructive">{analysis.error_code}</span>}
             {analysis.processing_status === "FAILED" && <Button disabled={busy} variant="outline"
               onClick={() => void changeAnalysis(`analyses/${analysis.id}/retry`, {})}>Relancer</Button>}
+            {(analysis.processing_status === "QUEUED" || analysis.processing_status === "PROCESSING") &&
+              <span className="text-sm text-muted-foreground">Sur processeur (CPU), l’analyse peut prendre plusieurs minutes.</span>}
           </div>
           {analysis.result && <div className="grid grid-cols-[minmax(0,1fr)_var(--container-metrics)] items-start gap-5">
             <Viewer key={analysis.id} exam={exam.id} analysis={analysis.id} />

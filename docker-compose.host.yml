@@ -1,0 +1,15 @@
+services:
+  minio:
+    ports: ["127.0.0.1:9000:9000"]
+  segmentation:
+    profiles: [container-segmentation]
+  analysis:
+    environment:
+      SEGMENTATION_URL: http://host.docker.internal:8101
+      WORKER_CONCURRENCY: "1"
+    depends_on: !override
+      analysis-db: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      storage-init: {condition: service_completed_successfully}
+      imaging: {condition: service_started}
+      dashboard: {condition: service_started}

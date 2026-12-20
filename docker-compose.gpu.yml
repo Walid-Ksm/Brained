@@ -1,0 +1,16 @@
+services:
+  segmentation:
+    profiles: [gpu]
+    image: brained-segmentation:gpu
+    build:
+      args:
+        TORCH_INDEX: https://download.pytorch.org/whl/cu128
+        INSTALL_NNUNET: "true"
+    gpus: all
+    environment:
+      SEG_DEVICE: cuda
+  storage-init:
+    image: brained-segmentation:gpu
+  analysis:
+    environment:
+      WORKER_CONCURRENCY: "1"
