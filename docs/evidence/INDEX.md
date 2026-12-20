@@ -7,6 +7,8 @@
 - [phase-3/evaluation-summary.csv](phase-3/evaluation-summary.csv) · Aggregated MONAI smoke metrics.
 - [phase-3/evaluation.md](phase-3/evaluation.md) · Smoke-run procedure and limitations.
 - [phase-3/inference.md](phase-3/inference.md) · CPU and GPU feasibility timings and peak memory.
+- [phase-3/nnunet-comparison/comparison.csv](phase-3/nnunet-comparison/comparison.csv) · Per-case trained nnU-Net and MONAI Dice, HD95, relative volume error, timing and model provenance on the fixed 48-case holdout.
+- [phase-3/nnunet-comparison/dice.png](phase-3/nnunet-comparison/dice.png) · Dice distribution by tumor region for both models, with the pretrained-model overlap caveat.
 - [phase-3/verification.md](phase-3/verification.md) · Segmentation and notebook verification record.
 - [phase-3b/aws-task01.md](phase-3b/aws-task01.md) · Official AWS Task01 access and notebook provenance.
 - [phase-3b/bundle-matched-roi-comparison.csv](phase-3b/bundle-matched-roi-comparison.csv) · Official versus service overlap at matched ROI.

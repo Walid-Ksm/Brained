@@ -189,12 +189,25 @@ $env:SEG_NNUNET_SHA256='<printed SHA-256>'
 $env:SEG_NNUNET_CONFIG='3d_fullres'
 $env:SEG_BACKEND='nnunet'
 $env:INSTALL_NNUNET='true'
+$env:SEGMENTATION_TIMEOUT_SECONDS='1800'
+$env:WORKER_STALE_SECONDS='2100'
 docker compose --profile phase4 up -d --build segmentation
 python -m pip install nnunetv2==2.6.4
 python -m ai.evaluation.compare_nnunet
 ```
 
 The comparison also needs the pinned MONAI bundle and local MSD test inputs under `data/`. It writes 48 cases × 3 regions × 2 models to `docs/evidence/phase-3/nnunet-comparison/comparison.csv` and a Dice figure. Both comparison runs use CPU.
+
+For the existing Phase 3b GPU baseline, reuse its recorded predictions and timing provenance and evaluate the trained model with CUDA when available:
+
+```powershell
+$env:SEG_DEVICE='cuda'
+python -m ai.evaluation.compare_nnunet --monai-predictions data/phase-3b/predictions
+```
+
+The trained-model predictions are cached under ignored `data/nnunet-comparison/`, so an interrupted comparison can continue. The comparison CSV records the effective inference device for each case.
+
+The Compose backend uses CPU inference by default. The longer configurable analysis timeout above allows the CPU path to complete. Rebuild and restart the analysis service with these settings when switching the deployed model.
 
 ### Demo and troubleshooting
 

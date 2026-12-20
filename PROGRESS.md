@@ -16,7 +16,7 @@ The commit column records the latest implementation or evidence commit for each 
 
 ## Phase 3 checks for the local environment
 
-- **UNVERIFIED hosted AWS download**. Open [the Block A notebook](notebooks/train_nnunet_kaggle.ipynb) in Kaggle or Colab with GPU and internet enabled. Run setup and the AWS cell. Expect `Fixed holdout: 48 cases` and `Task01 is ready at … (484 labeled cases).` Run the benchmark in the hosted runtime to measure GPU epoch time.
+- **Verified in Kaggle.** The AWS download, 436-case filtered dataset, five-epoch Tesla T4 benchmark and 50-epoch fold 0 training completed. The exported benchmark and internal validation results were recovered from the checksummed model archive.
 
 ## Final autopilot
 
@@ -28,3 +28,4 @@ The commit column records the latest implementation or evidence commit for each 
 - **E · nnU-Net backend** · Adapter and comparison implemented · `block-e-nnunet` (`0bb441d`) · Trained inference and the 48-case comparison are UNVERIFIED until the trained export exists. Follow README “Use trained nnU-Net weights”; expect `comparison.csv` with 288 rows and `dice.png`.
 - **F · Hardening** · Complete · `block-f-hardening` (`877bae6`) · [live test](tests/hardening_e2e.py), [run steps](README.md#demo-and-troubleshooting). Live segmentation outage produced `FAILED`, retry completed, 11 direct Spring authorization checks passed, and a synthetic report was published. Fresh isolated Compose volumes started healthy with host port mappings omitted. Maven and 61 Python tests passed.
 - **G · Report hand-off** · Complete · `block-g-report-handoff` (`f250b7a`) · [evidence index](docs/evidence/INDEX.md), [report facts](docs/report-facts.md). Checked both documents' links and coverage of all 42 prior tracked evidence files. Remaining local actions are listed in blocks A, B and E.
+- **A/E · Trained nnU-Net follow-up** · Kaggle benchmark and 50-epoch fold completed; ZIP checksum and CRC verified. Internal validation on 88 cases returned mean foreground label Dice 0.718752. All 48 holdout cases completed on the RTX 3050; mean region Dice 0.898457 / 0.847543 / 0.780867. [Comparison CSV and figure](docs/evidence/phase-3/nnunet-comparison/) · [Provenance](docs/DATASETS.md#trained-nnu-net-task01-model). Docker checkpoint loading passed; CPU case verification is running.

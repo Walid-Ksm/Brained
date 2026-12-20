@@ -43,9 +43,10 @@ class AnalysisWorker {
        @Value("${S3_ENDPOINT}") String storage, @Value("${S3_ACCESS_KEY}") String access,
        @Value("${S3_SECRET_KEY}") String key, @Value("${S3_BUCKET:brained}") String bucket,
        @Value("${WORKER_CLIENT_SECRET}") String secret, @Value("${WORKER_CONCURRENCY:1}") int concurrency,
+       @Value("${SEGMENTATION_TIMEOUT_SECONDS:300}") long segmentationTimeoutSeconds,
        @Value("${WORKER_STALE_SECONDS:600}") long staleSeconds) {
         this.jobs = jobs;
-        this.segmentation = new PlatformClient(segmentation, Duration.ofMinutes(5));
+        this.segmentation = new PlatformClient(segmentation, Duration.ofSeconds(segmentationTimeoutSeconds));
         this.classifier = classification.isBlank() ? null : new PlatformClient(classification, Duration.ofSeconds(15));
         this.oidc = new PlatformClient(oidc, Duration.ofSeconds(10));
         this.dashboard = new PlatformClient(dashboard, Duration.ofSeconds(10));

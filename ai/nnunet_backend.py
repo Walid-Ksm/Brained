@@ -2,6 +2,7 @@
 
 from hashlib import file_digest
 import json
+import logging
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -22,6 +23,7 @@ from .segmentation import GeometryError, measure_region_distances, save_mask
 
 VERSION = "2.6.4"
 PREPROCESSING = "nnunet-plans-native-nifti-v1"
+LOGGER = logging.getLogger(__name__)
 
 
 def unpack(archive, expected, config, destination):
@@ -53,21 +55,24 @@ def unpack(archive, expected, config, destination):
     return [channels[index] for index in range(4)]
 
 
-def make_predictor(directory):
+def make_predictor(directory, device="cpu"):
     from importlib.metadata import version
     if version("nnunetv2") != VERSION:
         raise ValueError(f"Install nnunetv2=={VERSION} for this backend.")
     from nnunetv2.inference.predict_from_raw_data import nnUNetPredictor
-    predictor = nnUNetPredictor(device=torch.device("cpu"), perform_everything_on_device=False,
+    predictor = nnUNetPredictor(device=torch.device(device), perform_everything_on_device=False,
                                 tile_step_size=0.5, allow_tqdm=False)
     predictor.initialize_from_trained_model_folder(str(directory), use_folds=(0,))
     return predictor
 
 
 class NNUNetSegmenter:
-    def __init__(self, archive, checksum, config, predictor_factory=make_predictor):
+    def __init__(self, archive, checksum, config, predictor_factory=make_predictor, device="cpu"):
+        if device not in {"cpu", "cuda"}:
+            raise ValueError("Device must be cpu or cuda.")
         self.archive, self.checksum, self.config = archive, checksum, config
         self.predictor_factory = predictor_factory
+        self.device = device
         self.lock = Lock()
         self.predictor = None
 
@@ -77,7 +82,19 @@ class NNUNetSegmenter:
         archive = Path(os.getenv("SEG_NNUNET_ARCHIVE", str(directory / "nnunet.zip"))).resolve()
         if archive.parent != directory:
             raise ValueError("Place the nnU-Net export inside data/weights/.")
-        return cls(archive, os.getenv("SEG_NNUNET_SHA256", ""), os.getenv("SEG_NNUNET_CONFIG", "3d_fullres"))
+        return cls(archive, os.getenv("SEG_NNUNET_SHA256", ""), os.getenv("SEG_NNUNET_CONFIG", "3d_fullres"),
+                   device=os.getenv("SEG_DEVICE", "cpu"))
+
+    def _initialize(self, directory):
+        self.channels = unpack(self.archive, self.checksum, self.config, directory)
+        if self.device == "cuda":
+            if not torch.cuda.is_available() or torch.cuda.mem_get_info()[0] < 2 * (1 << 30):
+                LOGGER.warning("nnU-Net CUDA unavailable or below 2 GiB free; falling back to CPU.")
+                self.device = "cpu"
+        if self.predictor_factory is make_predictor:
+            self.predictor = make_predictor(directory, self.device)
+        else:
+            self.predictor = self.predictor_factory(directory)
 
     def predict(self, sequences, output):
         reference = validate_sequences(sequences)
@@ -89,16 +106,24 @@ class NNUNetSegmenter:
             directory = Path(scratch)
             start = perf_counter()
             if self.predictor is None:
-                channels = unpack(self.archive, self.checksum, self.config, directory / "model")
-                self.predictor = self.predictor_factory(directory / "model")
-                self.channels = channels
+                self._initialize(directory / "model")
             paths = []
             for index, channel in enumerate(self.channels):
                 path = directory / f"case_{index:04}.nii.gz"
                 nib.save(sequences[channel], path)
                 paths.append(str(path))
             prefix = directory / "prediction"
-            self.predictor.predict_from_files_sequential([paths], [str(prefix)])
+            try:
+                self.predictor.predict_from_files_sequential([paths], [str(prefix)])
+            except torch.cuda.OutOfMemoryError:
+                if self.device != "cuda":
+                    raise
+                LOGGER.warning("nnU-Net ran out of CUDA memory; falling back to CPU.")
+                self.predictor = None
+                self.device = "cpu"
+                torch.cuda.empty_cache()
+                self._initialize(directory / "model")
+                self.predictor.predict_from_files_sequential([paths], [str(prefix)])
             seconds = perf_counter() - start
             mask = nib.load(prefix.with_suffix(".nii.gz"))
             require_same_grid(reference, mask, "Mask")
@@ -109,7 +134,7 @@ class NNUNetSegmenter:
             return {
                 "model": "nnunetv2", "version": f"{VERSION}-{self.config}-{self.checksum.lower()[:12]}",
                 "weights_sha256": self.checksum.lower(), "preprocessing_version": PREPROCESSING,
-                "effective_device": "cpu", "inference_seconds": seconds,
+                "effective_device": self.device, "inference_seconds": seconds,
                 "inference_config": {"configuration": self.config, "fold": 0, "tile_step_size": 0.5},
                 "label_legend": {0: "background", **TUMOR_LABELS},
                 "distances_mm": measure_region_distances(labels, sequences, reference.affine),
