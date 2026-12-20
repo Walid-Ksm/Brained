@@ -1,5 +1,7 @@
 # Evidence index
 
+- [block-h-gpu.csv](block-h-gpu.csv) · Real gateway latency and peak PyTorch CUDA allocation for native GPU, Docker GPU and the previously measured CPU baseline.
+
 - [phase-0-closure.md](phase-0-closure.md) · Mock contract closure and verification.
 - [phase-0.md](phase-0.md) · Initial mock API contract evidence.
 - [phase-1.md](phase-1.md) · Task01 geometry, measures and feasibility verification.

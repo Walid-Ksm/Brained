@@ -1,3 +1,4 @@
 mode,analysis_id,device,end_to_end_seconds,inference_seconds,peak_allocated_vram_mib,target_under_60_seconds
 host,e887d7e1-a4ab-49ed-a2b1-78d999aefe5a,cuda,37.760501,29.06391319999966,1784.677734375,True
 docker-cpu,d464edcc-36b5-4daf-a2c1-26735614e0e7,cpu,398.88759,,,False
+docker-gpu,e3d48ddd-4306-4b61-ba5f-330f126e6a58,cuda,44.274065,37.24779259099978,1784.677734375,True
