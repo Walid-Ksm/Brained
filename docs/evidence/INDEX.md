@@ -1,6 +1,7 @@
 # Evidence index
 
 - [block-h-gpu.csv](block-h-gpu.csv) · Real gateway latency and peak PyTorch CUDA allocation for native GPU, Docker GPU and the previously measured CPU baseline.
+- [block-i-rag.csv](block-i-rag.csv) · Docker RAG citation, abstention and stopped-Ollama fallback latency and cgroup memory.
 
 - [phase-0-closure.md](phase-0-closure.md) · Mock contract closure and verification.
 - [phase-0.md](phase-0.md) · Initial mock API contract evidence.

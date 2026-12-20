@@ -1,0 +1,4 @@
+operation,latency_seconds,ollama_cgroup_peak_bytes,outcome
+cited_narrative,13.609811000002082,2398744576,passed
+abstention,0.8138106999977026,2398744576,passed
+ollama_stopped_fallback,4.199977199998102,2398744576,passed

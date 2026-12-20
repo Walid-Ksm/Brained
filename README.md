@@ -174,6 +174,10 @@ docker compose exec ollama ollama pull qwen2.5:0.5b-instruct
 docker compose exec ollama ollama pull bge-m3:567m-fp16
 ```
 
+When using Docker GPU segmentation, include `-f docker-compose.yml -f docker-compose.gpu.yml --profile gpu` in the Compose commands above. Ollama remains CPU-only, following its [Docker CPU deployment documentation](https://docs.ollama.com/docker).
+
+With the GPU stack, Ollama and the demo MRI available, run `python -m tests.docker_rag_e2e` to verify publication, abstention and the stopped-Ollama fallback. The test writes latency and cgroup peak memory to `docs/evidence/block-i-rag.csv`.
+
 In a completed doctor report, select **Préparer l’explication** and review the cited text before selecting it for publication. When retrieval or generation fails, the structured report can still be published.
 
 ### Load the LUMIERE demonstration series
