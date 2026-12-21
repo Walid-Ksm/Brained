@@ -6,5 +6,5 @@ import type { ReactNode } from "react"
 
 export const metadata = { title: "NeuroScan — Espace patient" }
 export default function Layout({ children }: { children: ReactNode }) {
-  return <html lang="fr"><body>{children}</body></html>
+  return <html lang="fr" suppressHydrationWarning><body>{children}</body></html>
 }
