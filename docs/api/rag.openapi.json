@@ -41,6 +41,10 @@
             "title": "Chunk Id",
             "type": "string"
           },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
           "passage": {
             "title": "Passage",
             "type": "string"
@@ -49,8 +53,16 @@
             "title": "Reference",
             "type": "string"
           },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
+            "type": "string"
+          },
+          "translation": {
+            "title": "Translation",
             "type": "string"
           }
         },
@@ -58,13 +70,22 @@
           "chunk_id",
           "title",
           "reference",
-          "passage"
+          "passage",
+          "translation",
+          "section",
+          "language"
         ],
         "title": "Source",
         "type": "object"
       },
       "Topic": {
         "properties": {
+          "exam_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Exam Count",
+            "type": "integer"
+          },
           "question": {
             "maxLength": 400,
             "minLength": 1,

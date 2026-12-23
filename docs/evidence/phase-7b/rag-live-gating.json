@@ -1,0 +1,26 @@
+{
+  "single_exam": {
+    "patient": "patient-pfa-024",
+    "exam_count": 1,
+    "legacy_draft_hidden": true,
+    "narrative": "Aucune référence pertinente n’a été trouvée dans le corpus approuvé.",
+    "sources": 0,
+    "status": "passed"
+  },
+  "two_exams": {
+    "patient": "patient-demo-a",
+    "exam_count": 2,
+    "status": "PUBLISHED",
+    "narrative": "La correction humaine et les mesures de protection restent essentielles lors de l’utilisation en clinique des méthodes actuellement disponibles [1].",
+    "source": {
+      "title": "Suter et al. — Evaluating automated longitudinal tumor measurements",
+      "passage": "Human correction and safeguards remain key when used in clinics with the currently available methods.",
+      "section": "4.4. Manual corrections",
+      "chunk_id": "response",
+      "language": "en",
+      "reference": "https://www.frontiersin.org/journals/radiology/articles/10.3389/fradi.2023.1211859/full",
+      "translation": "La correction humaine et les mesures de protection restent essentielles lors de l’utilisation en clinique des méthodes actuellement disponibles."
+    },
+    "review_and_publication_test": "passed"
+  }
+}

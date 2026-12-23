@@ -10,6 +10,7 @@ from time import perf_counter
 import httpx
 
 from tests.phase4_e2e import clients, wait_for
+from tests.fixtures import exam_files
 
 COMPOSE = ["docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.gpu.yml",
            "--profile", "phase4", "--profile", "gpu", "--profile", "rag"]
@@ -42,6 +43,11 @@ def main():
     rows = []
     with gateway:
         exam = "671a9152-89f8-4dc4-8e1e-ee2d42099588"
+        record = gateway.get(f"exams/{exam}", headers=doctor)
+        record.raise_for_status()
+        patient = record.json()["patient_ref"]
+        gateway.post("exams", headers=doctor, files=exam_files(),
+                     data={"patient_ref": patient, "exam_date": "2025-01-01"}).raise_for_status()
         submitted = gateway.post("analyses", headers=doctor, json={"exam_id": exam})
         submitted.raise_for_status()
         analysis = f"analyses/{submitted.json()['id']}"
@@ -54,7 +60,7 @@ def main():
         generated.raise_for_status()
         draft = generated.json()
         assert draft["deterministic_content"] == baseline
-        assert len(draft["sources"]) == 1 and f"[{draft['sources'][0]['chunk_id']}]" in draft["narrative"]
+        assert len(draft["sources"]) == 1 and "[1]" in draft["narrative"] and draft["sources"][0]["translation"]
         rows.append(("cited_narrative", perf_counter() - start, memory_peak(), "passed"))
         assert gateway.get(report, headers=owner).status_code == 404
         gateway.post(report, headers=doctor, json={"narrative_revision": draft["narrative_revision"]}).raise_for_status()

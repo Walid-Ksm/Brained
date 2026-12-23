@@ -41,7 +41,7 @@ type Report = {
   status: "DRAFT" | "PUBLISHED"
   narrative?: string | null
   narrative_revision?: string
-  sources?: { chunk_id: string; title: string; reference: string; passage: string }[]
+  sources?: { chunk_id: string; title: string; reference: string; passage: string; translation?: string; section?: string; language?: string }[]
   deterministic_content: Omit<Result, "classification"> & {
     exam_ref: string
     exam_date: string
@@ -972,9 +972,12 @@ function ReportContent({ report }: { report: Report }) {
     {report.narrative && <section className="space-y-2 border-t pt-3" aria-label="Explication et sources">
       <h3 className="font-medium">{report.status === "DRAFT" ? "Explication proposée" : "Explication"}</h3>
       <p>{report.narrative}</p>
-      {report.sources?.map((source) => <details key={source.chunk_id}>
-        <summary className="cursor-pointer text-sm text-primary">{source.chunk_id} · {source.title}</summary>
+      {report.sources?.map((source, index) => <details key={source.chunk_id} open>
+        <summary className="cursor-pointer text-sm text-primary">[{index + 1}] {source.title}</summary>
+        {source.section && <p className="text-sm">Section : {source.section}</p>}
+        <p className="text-sm font-medium">{source.translation ? "Extrait original (anglais)" : "Résumé historique (non vérifié comme extrait)"}</p>
         <p className="text-sm">{source.passage}</p>
+        {source.translation && <><p className="text-sm font-medium">Traduction française</p><p className="text-sm">{source.translation}</p></>}
         <a href={source.reference} className="text-sm text-primary underline"
           target="_blank" rel="noreferrer">Consulter la source</a>
       </details>)}

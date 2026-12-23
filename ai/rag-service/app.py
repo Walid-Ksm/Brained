@@ -21,6 +21,7 @@ jwks = jwt.PyJWKClient(os.getenv("OIDC_JWKS", issuer + "/protocol/openid-connect
 
 class Topic(BaseModel):
     question: str = Field(min_length=1, max_length=400)
+    exam_count: int = Field(default=0, ge=0)
 
 
 class Source(BaseModel):
@@ -28,6 +29,9 @@ class Source(BaseModel):
     title: str
     reference: str
     passage: str
+    translation: str
+    section: str
+    language: str
 
 
 class Narrative(BaseModel):
@@ -64,7 +68,7 @@ def health():
 @app.post("/api/v1/narratives", dependencies=[Depends(authorize)])
 def draft(topic: Topic) -> Narrative:
     try:
-        content, sources, _ = pipeline.draft(topic.question)
+        content, sources, _ = pipeline.draft(topic.question, exam_count=topic.exam_count)
         return Narrative(narrative=content, sources=sources)
     except (OSError, ValueError, KeyError, StopIteration) as error:
         raise HTTPException(503, "Narrative validation or retrieval failed.") from error

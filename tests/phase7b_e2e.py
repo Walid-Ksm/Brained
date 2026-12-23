@@ -14,6 +14,9 @@ def main():
         exam = gateway.post("exams", headers=doctor, files=exam_files(),
                             data={"patient_ref": "patient-demo-a", "exam_date": "2025-04-04"})
         exam.raise_for_status()
+        if expect_narrative:
+            gateway.post("exams", headers=doctor, files=exam_files(),
+                         data={"patient_ref": "patient-demo-a", "exam_date": "2025-04-05"}).raise_for_status()
         queued = gateway.post("analyses", headers=doctor, json={"exam_id": exam.json()["id"]})
         queued.raise_for_status()
         analysis_id = queued.json()["id"]
@@ -30,7 +33,7 @@ def main():
         assert draft["deterministic_content"] == baseline
         if expect_narrative:
             assert draft["narrative"] and len(draft["sources"]) == 1
-            assert f"[{draft['sources'][0]['chunk_id']}]" in draft["narrative"]
+            assert "[1]" in draft["narrative"] and draft["sources"][0]["translation"]
             assert gateway.post(report, headers=doctor, json={"narrative_revision": "wrong"}).status_code == 409
             selection = {"narrative_revision": draft["narrative_revision"]}
         else:

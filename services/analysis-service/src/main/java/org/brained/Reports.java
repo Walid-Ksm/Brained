@@ -25,18 +25,21 @@ class Reports {
     private final ObjectMapper json;
     private final PlatformClient patients;
     private final PlatformClient dashboard;
+    private final PlatformClient imaging;
     private final PlatformClient rag;
     private final AnalysisWorker worker;
 
     Reports(AnalysisJobs jobs, JdbcClient database, ObjectMapper json, AnalysisWorker worker,
             @Value("${PATIENT_URL:http://patient:8080}") String patients,
             @Value("${DASHBOARD_URL:http://dashboard:8080}") String dashboard,
+            @Value("${IMAGING_URL:http://imaging:8080}") String imaging,
             @Value("${RAG_URL:}") String rag) {
         this.jobs = jobs;
         this.database = database;
         this.json = json;
         this.patients = new PlatformClient(patients, Duration.ofSeconds(10));
         this.dashboard = new PlatformClient(dashboard, Duration.ofSeconds(10));
+        this.imaging = new PlatformClient(imaging, Duration.ofSeconds(10));
         this.rag = rag.isBlank() ? null : new PlatformClient(rag, Duration.ofSeconds(40));
         this.worker = worker;
     }
@@ -87,9 +90,12 @@ class Reports {
         Candidate proposed = null;
         if (rag != null) {
             try {
+                List<?> exams = imaging.client().get().uri("/api/v1/exams?patient_ref={patient}", analysis.patient())
+                    .headers(headers -> headers.setBearerAuth(caller.getTokenValue())).retrieve().body(List.class);
                 var reply = rag.client().post().uri("/api/v1/narratives")
                     .headers(headers -> headers.setBearerAuth(worker.token()))
-                    .body(Map.of("question", "Comment les mesures de volume sont-elles utilisées pour le suivi radiologique ?"))
+                    .body(Map.of("question", "Quelles sont les limites des mesures de volume pour le suivi de la réponse radiologique ?",
+                        "exam_count", exams == null ? 0 : exams.size()))
                     .retrieve().body(Narrative.class);
                 if (reply != null && reply.narrative != null && reply.sources != null)
                     proposed = new Candidate(Api.id(), reply);
@@ -156,7 +162,10 @@ class Reports {
     private Optional<Candidate> candidate(String id) {
         return database.sql("select revision,narrative,sources from report_narrative_draft where analysis_id=:id")
             .param("id", id).query((row, index) -> new Candidate(row.getString("revision"),
-                new Narrative(row.getString("narrative"), sources(row.getString("sources"))))).optional();
+                new Narrative(row.getString("narrative"), sources(row.getString("sources"))))).optional()
+            .filter(item -> item.content.sources.stream().allMatch(source -> source instanceof Map<?, ?> map
+                && map.get("translation") instanceof String && map.get("section") instanceof String
+                && map.get("language") instanceof String));
     }
 
     private List<?> sources(String value) {

@@ -1,4 +1,4 @@
-"""Retrieve approved French passages and constrain model output to their identifiers."""
+"""Retrieve original excerpts and render only their reviewed French translations."""
 
 import hashlib
 import json
@@ -30,13 +30,23 @@ def normalize(text):
     return " " + " ".join(re.findall(r"[a-z]+", letters)) + " "
 
 
-def supported(question, entry):
+def supported(question, entry, exam_count=0):
+    if entry["longitudinal"] and exam_count < 2:
+        return False
     text = normalize(question)
     excluded = ("dose", "posologie", "pronostic", "esperance de vie", "prescrire",
                 "dois je", "quel traitement", "recommandation", "ignore")
     if any(f" {term} " in text for term in excluded):
         return False
     return all(any(f" {term} " in text for term in entry[field]) for field in ("anchors", "scope"))
+
+
+def citation_support(sentence, source):
+    """Fail closed on additions, omissions, or a changed original excerpt."""
+    approved = CORPUS.get(source.get("chunk_id"))
+    return bool(approved and all(source.get(key) == approved[key] for key in
+        ("passage", "translation", "section", "reference", "language"))
+        and sentence == approved["translation"])
 
 
 def compose(ids, eligible):
@@ -46,10 +56,12 @@ def compose(ids, eligible):
         raise ValueError("Citation is outside the retrieved, supported corpus")
     if len(set(ids)) != len(ids):
         raise ValueError("Repeated citation")
-    sources = [{key: CORPUS[item][key] for key in ("chunk_id", "title", "reference", "passage")} for item in ids]
-    if any(re.search(r"\d", source["passage"]) for source in sources):
+    sources = [{key: CORPUS[item][key] for key in ("chunk_id", "title", "reference", "passage", "translation", "section", "language")} for item in ids]
+    if any(re.search(r"\d", source["translation"]) for source in sources):
         raise ValueError("Only application-generated report content may include measurements")
-    return " ".join(f"{source['passage'].rstrip('.')} [{source['chunk_id']}]." for source in sources), sources
+    if any(not citation_support(source["translation"], source) for source in sources):
+        raise ValueError("The translation is not supported by the original excerpt")
+    return " ".join(f"{source['translation'].rstrip('.')} [{index}]." for index, source in enumerate(sources, 1)), sources
 
 
 class Pipeline:
@@ -69,10 +81,11 @@ class Pipeline:
                 return self.collection
             models = request(self.ollama, "/api/tags")["models"]
             digest = next(entry["digest"] for entry in models if entry["name"] == EMBEDDING)
-            key = hashlib.sha256(CORPUS_BYTES + digest.encode()).hexdigest()[:16]
+            key = hashlib.sha256(CORPUS_BYTES + digest.encode() + b"original-plus-labelled-translation-v1").hexdigest()[:16]
             collection = "/collections/brained_" + key
             if not request(self.qdrant, collection + "/exists")["result"]["exists"]:
-                vectors = self.embed([item["passage"] for item in CORPUS.values()])
+                vectors = self.embed([f"{item['passage']}\nTraduction française : {item['translation']}"
+                                      for item in CORPUS.values()])
                 request(self.qdrant, collection, {"vectors": {"size": len(vectors[0]), "distance": "Cosine"}}, "PUT")
                 points = [{"id": index, "vector": vector, "payload": {"chunk_id": chunk}}
                           for index, (chunk, vector) in enumerate(zip(CORPUS, vectors))]
@@ -80,14 +93,15 @@ class Pipeline:
             self.collection = collection
             return collection
 
-    def draft(self, question, model=LLM):
-        eligible = {key for key, entry in CORPUS.items() if supported(question, entry)}
+    def draft(self, question, model=LLM, exam_count=0):
+        eligible = {key for key, entry in CORPUS.items() if supported(question, entry, exam_count)}
         if not eligible:
             return ABSTENTION, [], []
         collection = self.index()
         vector, = self.embed([question])
         hits = request(self.qdrant, collection + "/points/query", {
-            "query": vector, "limit": 3, "with_payload": True, "score_threshold": 0.45,
+            "query": vector, "limit": 3, "with_payload": True, "score_threshold": 0.40,
+            "filter": {"must": [{"key": "chunk_id", "match": {"any": sorted(eligible)}}]},
         })["result"]["points"]
         retrieved = [hit["payload"]["chunk_id"] for hit in hits]
         candidates = eligible.intersection(retrieved)
