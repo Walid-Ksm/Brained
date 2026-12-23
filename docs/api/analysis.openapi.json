@@ -69,6 +69,30 @@
         },
         "type": "object"
       },
+      "Narrative": {
+        "properties": {
+          "narrative": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {},
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "NarrativeRequest": {
+        "properties": {
+          "topic": {
+            "enum": [
+              "VOLUME",
+              "LONGITUDINAL"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Publish": {
         "properties": {
           "narrativeRevision": {
@@ -271,6 +295,45 @@
         ]
       }
     },
+    "/api/v1/analyses/reports/narrative-preview": {
+      "post": {
+        "operationId": "preview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "patient_ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NarrativeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Narrative"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/api/v1/analyses/{id}": {
       "get": {
         "operationId": "get_1",
@@ -419,6 +482,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NarrativeRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

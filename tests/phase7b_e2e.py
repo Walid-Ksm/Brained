@@ -45,6 +45,14 @@ def main():
         published = gateway.get(report, headers=owner).json()
         assert published["deterministic_content"] == baseline
         assert published["narrative"] == draft["narrative"] and published["sources"] == draft["sources"]
+        preview_route = "analyses/reports/narrative-preview?patient_ref=patient-demo-a"
+        assert gateway.post(preview_route, headers=owner, json={"topic": "VOLUME"}).status_code == 403
+        assert gateway.post(preview_route, headers=actors["doctor-b"], json={"topic": "VOLUME"}).status_code == 403
+        preview = gateway.post(preview_route, headers=doctor, json={"topic": "VOLUME"}, timeout=50)
+        preview.raise_for_status()
+        if expect_narrative:
+            assert preview.json()["sources"][0]["chunk_id"] == "volume"
+        assert gateway.get(report, headers=owner).json() == published
     print("Narrative review and publication passed." if expect_narrative else "Deterministic fallback passed.")
 
 

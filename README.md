@@ -180,7 +180,7 @@ When using Docker GPU segmentation, include `-f docker-compose.yml -f docker-com
 
 With the GPU stack, Ollama and the demo MRI available, run `python -m tests.docker_rag_e2e` to verify publication, abstention and the stopped-Ollama fallback. The test writes latency and cgroup peak memory to `docs/evidence/block-i-rag.csv`.
 
-In a completed doctor report, select **Préparer l’explication** and review the cited text before selecting it for publication. When retrieval or generation fails, the structured report can still be published.
+In any patient dossier in the doctor portal, open **Rapports**, choose **Mesure du volume** or **Suivi longitudinal**, then select **Préparer l’explication (RAG)**. A completed unpublished report accepts the reviewed explanation for publication. For a published report or a dossier without a completed exam, the explanation is a consultation-only preview. Longitudinal explanations abstain when Imaging has fewer than two exams. When retrieval or generation fails, the structured report can still be published.
 
 ### Load the LUMIERE demonstration series
 

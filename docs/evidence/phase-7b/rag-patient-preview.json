@@ -1,0 +1,48 @@
+{
+  "cases": [
+    {
+      "patient": "patient-pfa-173",
+      "exams": 1,
+      "published_reports": 0,
+      "volume_citation": "volume",
+      "longitudinal_abstention": true,
+      "published_unchanged": true
+    },
+    {
+      "patient": "patient-pfa-061",
+      "exams": 1,
+      "published_reports": 1,
+      "volume_citation": "volume",
+      "longitudinal_abstention": true,
+      "published_unchanged": true
+    },
+    {
+      "patient": "patient-pfa-345",
+      "exams": 1,
+      "published_reports": 1,
+      "volume_citation": "volume",
+      "longitudinal_abstention": true,
+      "published_unchanged": true
+    },
+    {
+      "patient": "patient-pfa-024",
+      "exams": 1,
+      "published_reports": 0,
+      "volume_citation": "volume",
+      "longitudinal_abstention": true,
+      "published_unchanged": true
+    },
+    {
+      "patient": "patient-pfa-lumiere",
+      "exams": 0,
+      "published_reports": 0,
+      "volume_citation": "volume",
+      "longitudinal_abstention": true,
+      "published_unchanged": true
+    }
+  ],
+  "unauthorized_patient": 403,
+  "unauthorized_doctor": 403,
+  "draft_topic": "volume",
+  "browser": "Edge: RAG button available on all five report pages; original excerpt and translation rendered for no-exam patient"
+}

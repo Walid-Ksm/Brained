@@ -35,13 +35,14 @@ type Evolution = {
   measurements: Measurement[]
   mixed_model_versions: boolean
 }
+type Narrative = { narrative?: string | null; sources?: { chunk_id: string; title: string; reference: string; passage: string; translation?: string; section?: string; language?: string }[] }
 type Report = {
   id: string
   analysis_id: string
   status: "DRAFT" | "PUBLISHED"
   narrative?: string | null
   narrative_revision?: string
-  sources?: { chunk_id: string; title: string; reference: string; passage: string; translation?: string; section?: string; language?: string }[]
+  sources?: Narrative["sources"]
   deterministic_content: Omit<Result, "classification"> & {
     exam_ref: string
     exam_date: string
@@ -419,7 +420,7 @@ export function Portal({ role }: { role: "DOCTOR" | "PATIENT" }) {
       {section === "Évolution" && (doctor ?
         <DoctorEvolution series={evolution} lumiere={patient?.id === "patient-lumiere-demo" || patient?.id === "patient-pfa-lumiere"}
           openReports={() => go("Rapports")} /> : <PatientEvolution series={evolution} />)}
-      {patient && section === "Rapports" && (doctor ? <DoctorReports patient={patient.id}
+      {patient && section === "Rapports" && (doctor ? <DoctorReports key={patient.id} patient={patient.id}
         exams={exams} initialExam={exam?.id} showError={showError} /> :
         <PatientReports reports={patientReports} initialExam={exam?.id} />)}
   </PortalShell>
@@ -775,6 +776,10 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
   const [busy, setBusy] = useState(false)
   const [reviewedNarrative, setReviewedNarrative] = useState<string>()
   const [narrativeUnavailable, setNarrativeUnavailable] = useState(false)
+  const [topic, setTopic] = useState<"VOLUME" | "LONGITUDINAL">("VOLUME")
+  const [preview, setPreview] = useState<Narrative | null>(null)
+
+  useEffect(() => { setPreview(null); setNarrativeUnavailable(false) }, [patient, selected, topic])
 
   useEffect(() => {
     let active = true
@@ -815,14 +820,20 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
     }
   }
 
-  async function generate(draft: Report) {
+  async function generate() {
     setBusy(true)
     setReviewedNarrative(undefined)
     setNarrativeUnavailable(false)
     try {
-      const generated = await api<Report>(`analyses/${draft.analysis_id}/report/narrative`, json({}))
-      setReport(generated)
-      setNarrativeUnavailable(!generated.narrative)
+      if (report?.status === "DRAFT") {
+        const generated = await api<Report>(`analyses/${report.analysis_id}/report/narrative`, json({ topic }))
+        setReport(generated)
+        setNarrativeUnavailable(!generated.narrative)
+      } else {
+        const generated = await api<Narrative>(`analyses/reports/narrative-preview?patient_ref=${encodeURIComponent(patient)}`, json({ topic }))
+        setPreview(generated)
+        setNarrativeUnavailable(!generated.narrative)
+      }
     } catch (failure) {
       showError(failure)
     } finally {
@@ -832,13 +843,19 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
 
   return <>
     <PageHeading title="Compte-rendu d’IRM cérébrale" description="Consulter le rapport de l’examen et le publier après relecture" actions={
-      report?.status === "DRAFT" ? <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={busy} onClick={() => void generate(report)}>
-          <Icon name="auto_awesome" />Préparer l’explication
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-sm">Sujet de l’explication
+          <select value={topic} disabled={busy} onChange={(event) => setTopic(event.target.value as typeof topic)} className="ml-2 h-9 rounded-md border border-input bg-background px-2">
+            <option value="VOLUME">Mesure du volume</option>
+            <option value="LONGITUDINAL">Suivi longitudinal</option>
+          </select>
+        </label>
+        <Button variant="outline" disabled={busy} onClick={() => void generate()}>
+          <Icon name="auto_awesome" />Préparer l’explication (RAG)
         </Button>
-        <Button disabled={busy || report.deterministic_content.review_status !== "APPROVED"}
-          onClick={() => void publish(report)}><Icon name="send" />Publier le rapport</Button>
-      </div> : undefined} />
+        {report?.status === "DRAFT" && <Button disabled={busy || report.deterministic_content.review_status !== "APPROVED"}
+          onClick={() => void publish(report)}><Icon name="send" />Publier le rapport</Button>}
+      </div>} />
     <Card className="gap-0 py-0">
       <CardContent className="flex items-center justify-between gap-4 p-4">
         <label className="flex items-center gap-3">
@@ -856,6 +873,8 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
     </Card>
     <div className="grid grid-cols-[minmax(0,1fr)_270px] items-start gap-5">
       <div className="space-y-4">
+        {preview?.narrative && <Card><CardContent><p className="text-sm text-muted-foreground">Explication documentaire de consultation. Elle ne modifie pas les rapports publiés.</p><NarrativeContent narrative={preview} title="Explication documentaire" /></CardContent></Card>}
+        {narrativeUnavailable && <p className="text-sm text-muted-foreground" role="status">Explication indisponible. Le rapport structuré reste disponible.</p>}
         {selected && missing && <ScreenState>Aucun rapport pour cet examen.</ScreenState>}
         {selected && !missing && !report && <ScreenState loading>Chargement du rapport…</ScreenState>}
         {!selected && !report && <ScreenState icon="description">Sélectionnez un examen pour ouvrir son compte-rendu.</ScreenState>}
@@ -869,9 +888,6 @@ function DoctorReports({ patient, exams, initialExam, showError }: {
             {report.status === "DRAFT" && report.deterministic_content.review_status !== "APPROVED" &&
               <div className="mb-4"><ScreenState>Le rapport pourra être publié après approbation de l’analyse.</ScreenState></div>}
             <ReportContent report={report} />
-            {narrativeUnavailable && <p className="mt-4 text-sm text-muted-foreground" role="status">
-              Explication indisponible. Le rapport structuré reste disponible.
-            </p>}
             {report.status === "DRAFT" && report.narrative_revision && (report.sources?.length ?? 0) > 0 &&
               <label className="mt-4 flex gap-2 text-sm">
                 <input type="checkbox" disabled={busy} checked={reviewedNarrative === report.narrative_revision}
@@ -969,10 +985,15 @@ function ReportContent({ report }: { report: Report }) {
         <TableCell>{measurement.segmentation_model_version}</TableCell>
       </TableRow>)}</TableBody>
     </Table> : <p>Aucune mesure précédente.</p>}
-    {report.narrative && <section className="space-y-2 border-t pt-3" aria-label="Explication et sources">
-      <h3 className="font-medium">{report.status === "DRAFT" ? "Explication proposée" : "Explication"}</h3>
-      <p>{report.narrative}</p>
-      {report.sources?.map((source, index) => <details key={source.chunk_id} open>
+    {report.narrative && <NarrativeContent narrative={report} title={report.status === "DRAFT" ? "Explication proposée" : "Explication"} />}
+  </article>
+}
+
+function NarrativeContent({ narrative, title }: { narrative: Narrative; title: string }) {
+  return <section className="space-y-2 border-t pt-3" aria-label="Explication et sources">
+      <h3 className="font-medium">{title}</h3>
+      <p>{narrative.narrative}</p>
+      {narrative.sources?.map((source, index) => <details key={source.chunk_id} open>
         <summary className="cursor-pointer text-sm text-primary">[{index + 1}] {source.title}</summary>
         {source.section && <p className="text-sm">Section : {source.section}</p>}
         <p className="text-sm font-medium">{source.translation ? "Extrait original (anglais)" : "Résumé historique (non vérifié comme extrait)"}</p>
@@ -981,8 +1002,7 @@ function ReportContent({ report }: { report: Report }) {
         <a href={source.reference} className="text-sm text-primary underline"
           target="_blank" rel="noreferrer">Consulter la source</a>
       </details>)}
-    </section>}
-  </article>
+    </section>
 }
 
 function ModelVersionWarning() {

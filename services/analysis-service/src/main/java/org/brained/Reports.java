@@ -56,6 +56,8 @@ class Reports {
     record Narrative(String narrative, List<?> sources) {}
     record Candidate(String revision, Narrative content) {}
     record Publish(String narrativeRevision) {}
+    enum Topic { VOLUME, LONGITUDINAL }
+    record NarrativeRequest(Topic topic) {}
 
     @GetMapping("/reports")
     List<Report> publishedReports(@AuthenticationPrincipal Jwt caller, @RequestParam("patient_ref") String patient) {
@@ -81,28 +83,15 @@ class Reports {
     }
 
     @PostMapping("/{id}/report/narrative")
-    Report generate(@AuthenticationPrincipal Jwt caller, @PathVariable String id) {
+    Report generate(@AuthenticationPrincipal Jwt caller, @PathVariable String id,
+                    @RequestBody(required = false) NarrativeRequest request) {
         Api.require(Api.doctor(caller));
         var analysis = jobs.get(id);
         checkPatient(caller, analysis.patient());
         if (!"COMPLETED".equals(analysis.view().processingStatus()) || published(id).isPresent())
             throw AnalysisJobs.invalid("Narratives can be generated only for completed, unpublished reports.");
-        Candidate proposed = null;
-        if (rag != null) {
-            try {
-                List<?> exams = imaging.client().get().uri("/api/v1/exams?patient_ref={patient}", analysis.patient())
-                    .headers(headers -> headers.setBearerAuth(caller.getTokenValue())).retrieve().body(List.class);
-                var reply = rag.client().post().uri("/api/v1/narratives")
-                    .headers(headers -> headers.setBearerAuth(worker.token()))
-                    .body(Map.of("question", "Quelles sont les limites des mesures de volume pour le suivi de la réponse radiologique ?",
-                        "exam_count", exams == null ? 0 : exams.size()))
-                    .retrieve().body(Narrative.class);
-                if (reply != null && reply.narrative != null && reply.sources != null)
-                    proposed = new Candidate(Api.id(), reply);
-            } catch (RuntimeException error) {
-                org.slf4j.LoggerFactory.getLogger(Reports.class).warn("Narrative generation unavailable for analysis {}", id);
-            }
-        }
+        Narrative reply = explain(caller, analysis.patient(), request);
+        Candidate proposed = reply.narrative == null ? null : new Candidate(Api.id(), reply);
         if (proposed != null) {
             database.sql("""
                 insert into report_narrative_draft(analysis_id,revision,narrative,sources)
@@ -114,6 +103,36 @@ class Reports {
                 .update();
         }
         return report(id, "DRAFT", draft(caller, analysis), proposed);
+    }
+
+    @PostMapping("/reports/narrative-preview")
+    Narrative preview(@AuthenticationPrincipal Jwt caller, @RequestParam("patient_ref") String patient,
+                      @RequestBody(required = false) NarrativeRequest request) {
+        Api.require(Api.doctor(caller));
+        checkPatient(caller, patient);
+        return explain(caller, patient, request);
+    }
+
+    private Narrative explain(Jwt caller, String patient, NarrativeRequest request) {
+        Topic topic = request == null || request.topic == null ? Topic.LONGITUDINAL : request.topic;
+        String question = topic == Topic.VOLUME ? "Comment compter les voxels du volume de segmentation ?"
+            : "Quelles sont les limites des mesures de volume pour le suivi de la réponse radiologique ?";
+        if (rag != null) {
+            try {
+                List<?> exams = imaging.client().get().uri("/api/v1/exams?patient_ref={patient}", patient)
+                    .headers(headers -> headers.setBearerAuth(caller.getTokenValue())).retrieve().body(List.class);
+                var reply = rag.client().post().uri("/api/v1/narratives")
+                    .headers(headers -> headers.setBearerAuth(worker.token()))
+                    .body(Map.of("question", question,
+                        "exam_count", exams == null ? 0 : exams.size()))
+                    .retrieve().body(Narrative.class);
+                if (reply != null && reply.narrative != null && reply.sources != null)
+                    return reply;
+            } catch (RuntimeException error) {
+                org.slf4j.LoggerFactory.getLogger(Reports.class).warn("Narrative generation unavailable for patient {}", patient);
+            }
+        }
+        return new Narrative(null, List.of());
     }
 
     @PostMapping("/{id}/report")
